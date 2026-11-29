@@ -28,7 +28,7 @@ function restTitle(title: HTMLSpanElement): void {
 }
 
 /** Scroll to the far edge at native speed and restore the resting ellipsis on leave. */
-export function useTitleMarquee(title: RefObject<HTMLSpanElement>): {
+export function useTitleMarquee(title: RefObject<HTMLSpanElement | null>): {
   enter: (event?: PointerEvent) => void
   leave: () => void
   cancel: () => void

@@ -612,7 +612,7 @@ export function LeftFiles({
       }}
     >
       <header className="left-workspace-files__header" data-search-open={searchVisible || undefined}>
-        <div className="left-workspace-files__title-slot" {...{ inert: searchVisible ? '' : undefined }}>
+        <div className="left-workspace-files__title-slot" {...{ inert: searchVisible ? true : undefined }}>
           {titleControl}
         </div>
         <div className="left-workspace-files__search" ref={searchBox} role={searchVisible ? 'search' : undefined}>
