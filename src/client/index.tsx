@@ -62,7 +62,8 @@ interface FooterProps extends PropsRuntime<typeof SLOT> {
 
 const sectionCss = `
 .left-workspace-files-anchor { display: contents; }
-div:has(> [data-slot="sidebar.footer.action"] > .left-workspace-files-anchor > .left-workspace-files:not([data-rail])) {
+div:has(> [data-slot="sidebar.footer.action"] > .left-workspace-files-anchor > .left-workspace-files:not([data-rail])),
+div:has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .left-workspace-files-anchor > .left-workspace-files:not([data-rail])) {
   flex-wrap: wrap;
 }
 .left-workspace-files {
