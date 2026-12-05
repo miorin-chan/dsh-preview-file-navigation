@@ -15,7 +15,7 @@ import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controlle
 import type { WorkspaceDirectoryEntry } from '@deepseek-ai/dsh-api-workspace-files/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { EMPTY_TURN_FILES, TURN_FILES_PROJECTION_KEY } from '../shared/turn-files.ts'
+import { EMPTY_TURN_FILES, TURN_FILES_PROJECTION_KEY } from '../lib/turn-files.js'
 import { LeftFiles } from './LeftFiles.js'
 import type { LeftFilesProps } from './LeftFiles.js'
 import { leftFilesCss } from './LeftFiles.css.js'

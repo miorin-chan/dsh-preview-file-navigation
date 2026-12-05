@@ -6,7 +6,7 @@ import { leftFilesCss } from '../src/client/LeftFiles.css.ts'
 import { dictionaries } from '../src/client/locale.ts'
 import { scriptRuns } from '../src/client/script-runs.ts'
 import { NEXT_VIEW } from '../src/client/section-motion.ts'
-import { ancestorActivities, buildRecentTreeRows } from '../src/shared/turn-files.ts'
+import { ancestorActivities, buildRecentTreeRows } from '../lib/turn-files.js'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 

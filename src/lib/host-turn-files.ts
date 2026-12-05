@@ -1,6 +1,6 @@
 import { posix, win32 } from 'node:path'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
-import { EMPTY_TURN_FILES, mergeActivity, type TurnFilesMap } from '../shared/turn-files.ts'
+import { EMPTY_TURN_FILES, mergeActivity, type TurnFilesMap } from './turn-files.js'
 
 /** File-accessing tool invocation tracked between `tool/call` and `tool/result`. */
 export interface PendingToolCall {

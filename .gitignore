@@ -1,6 +1,7 @@
 node_modules/
 /index.js
 /client.js
+/lib/
 
 # Compiled tooling
 /scripts/build.mjs

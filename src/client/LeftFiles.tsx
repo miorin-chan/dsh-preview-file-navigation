@@ -7,8 +7,8 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   ancestorActivities, buildRecentTreeRows, type FileActivity, type TurnFilesMap,
-} from '../shared/turn-files.ts'
-import type { SectionView } from './section-motion.ts'
+} from '../lib/turn-files.js'
+import type { SectionView } from './section-motion.js'
 import { useTitleMarquee } from './useTitleMarquee.js'
 
 type EntryType = 'directory' | 'file' | 'other'

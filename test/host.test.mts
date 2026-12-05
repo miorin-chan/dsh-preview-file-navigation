@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
 import { test } from 'node:test'
-import { applyTurnFilesEvent, initTurnFiles, normalizeWorkspaceRelativePath } from '../src/host/turn-files.ts'
-import { EMPTY_TURN_FILES, TURN_FILES_PROJECTION_KEY } from '../src/shared/turn-files.ts'
+import { applyTurnFilesEvent, initTurnFiles, normalizeWorkspaceRelativePath } from '../lib/host-turn-files.js'
+import { EMPTY_TURN_FILES, TURN_FILES_PROJECTION_KEY } from '../lib/turn-files.js'
 
 function turnStart(turn) {
   return { type: 'turn/start', data: { turn } }
@@ -190,6 +191,82 @@ test('built host plugin registers summary-excluded projection with valid schemas
   const parsedState = def.stateSchema.parse(state)
   const parsedView = def.wire.viewSchema.parse(def.wire.view(parsedState))
   assert.deepEqual(parsedView, { 'src/index.ts': 'write' })
+  assert.deepEqual(def.stateSchema.safeParse(state), { success: true, data: parsedState })
+  assert.deepEqual(def.wire.viewSchema.safeParse(parsedView), { success: true, data: parsedView })
+
+  const validState = {
+    cwd: null,
+    turn: 0,
+    files: { 'a.ts': 'read', 'b.ts': 'write', 'c.ts': 'both' },
+    pending: {
+      c1: { action: 'read', paths: ['a.ts'], tool: 'read' },
+      c2: { action: 'write', paths: ['b.ts', 'c.ts'], tool: 'apply_patch' },
+    },
+  }
+  assert.deepEqual(def.stateSchema.parse(validState), validState)
+  assert.deepEqual(def.stateSchema.safeParse(validState), { success: true, data: validState })
+  assert.deepEqual(def.stateSchema.parse({ cwd: null, turn: null, files: {}, pending: {} }), {
+    cwd: null, turn: null, files: {}, pending: {},
+  })
+
+  // Null-prototype records and __proto__ keys are accepted safely without mutating prototypes.
+  const protoMap = JSON.parse('{"__proto__":"read","ok.ts":"both"}')
+  const parsedProtoMap = def.wire.viewSchema.parse(protoMap)
+  assert.equal(Object.getPrototypeOf(parsedProtoMap), Object.prototype)
+  assert.equal(Object.hasOwn(parsedProtoMap, '__proto__'), true)
+  assert.equal(parsedProtoMap['__proto__'], 'read')
+  assert.equal(parsedProtoMap['ok.ts'], 'both')
+
+  const nullProtoMap = Object.assign(Object.create(null), { 'x.ts': 'write' })
+  assert.deepEqual(def.wire.viewSchema.parse(nullProtoMap), { 'x.ts': 'write' })
+
+  const invalidViews = [
+    null,
+    undefined,
+    'read',
+    42,
+    ['read'],
+    new Date(),
+    new Map([['a.ts', 'read']]),
+    { 'a.ts': 'delete' },
+    { 'a.ts': 1 },
+  ]
+  for (const invalid of invalidViews) {
+    assert.throws(() => def.wire.viewSchema.parse(invalid), TypeError)
+    const result = def.wire.viewSchema.safeParse(invalid)
+    assert.equal(result.success, false)
+    assert.ok(result.error instanceof TypeError)
+  }
+
+  const invalidStates = [
+    null,
+    undefined,
+    'state',
+    123,
+    [],
+    new Date(),
+    { ...validState, cwd: 42 },
+    { ...validState, turn: -1 },
+    { ...validState, turn: 1.5 },
+    { ...validState, turn: Number.NaN },
+    { ...validState, turn: '1' },
+    { ...validState, files: { 'a.ts': 'invalid' } },
+    { ...validState, files: [] },
+    { ...validState, pending: [] },
+    { ...validState, pending: { c1: null } },
+    { ...validState, pending: { c1: { action: 'both', paths: ['a.ts'], tool: 'read' } } },
+    { ...validState, pending: { c1: { action: 'read', paths: 'a.ts', tool: 'read' } } },
+    { ...validState, pending: { c1: { action: 'read', paths: [1], tool: 'read' } } },
+    { ...validState, pending: { c1: { action: 'read', paths: ['a.ts'], tool: 'bash' } } },
+  ]
+  for (const invalid of invalidStates) {
+    assert.throws(() => def.stateSchema.parse(invalid), TypeError)
+    const result = def.stateSchema.safeParse(invalid)
+    assert.equal(result.success, false)
+    assert.ok(result.error instanceof TypeError)
+  }
+
+  assert.ok(statSync(new URL('../index.js', import.meta.url)).size < 15_000)
 })
 
 test('built host plugin disposes registered projection on unload and when unloaded before resolve', async () => {
