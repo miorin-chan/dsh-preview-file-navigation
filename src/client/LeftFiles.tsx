@@ -1,5 +1,5 @@
 /** Workspace file browsing and search for a height-bounded sidebar. */
-import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState, version as reactVersion } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   Button, FileTypeIcon, IconCloseFillRegular, IconFolderCloseRegular, IconFolderOpenOutlineRegular,
@@ -10,6 +10,13 @@ import {
 } from '../lib/turn-files.js'
 import type { SectionView } from './section-motion.js'
 import { useTitleMarquee } from './useTitleMarquee.js'
+
+/** React 18 drops boolean `inert={true}`; React 19 treats `inert=""` as `false`. */
+export function inertAttributeValue(version: string | undefined): true {
+  return (typeof version === 'string' && version.startsWith('18.') ? '' : true) as unknown as true
+}
+
+const INERT_ON = inertAttributeValue(reactVersion)
 
 type EntryType = 'directory' | 'file' | 'other'
 type DirectoryEntry = { readonly name: string; readonly type: EntryType }
@@ -612,7 +619,7 @@ export function LeftFiles({
       }}
     >
       <header className="left-workspace-files__header" data-search-open={searchVisible || undefined}>
-        <div className="left-workspace-files__title-slot" {...{ inert: searchVisible ? true : undefined }}>
+        <div className="left-workspace-files__title-slot" {...(searchVisible ? { inert: INERT_ON } : {})}>
           {titleControl}
         </div>
         <div className="left-workspace-files__search" ref={searchBox} role={searchVisible ? 'search' : undefined}>

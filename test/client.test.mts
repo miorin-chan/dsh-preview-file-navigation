@@ -190,3 +190,10 @@ test('empty states match the session list icon-over-text layout across all local
     assert.doesNotMatch(dict.noSession, /[.。]$/, `${locale} noSession should omit trailing sentence period`)
   }
 })
+
+test('inertAttributeValue preserves inert on React 18 while keeping boolean true on React 19', async () => {
+  const plugin = await client()
+  assert.equal(plugin.__test.inertAttributeValue('18.3.1'), '')
+  assert.equal(plugin.__test.inertAttributeValue('19.3.1'), true)
+  assert.equal(plugin.__test.inertAttributeValue(undefined), true)
+})
