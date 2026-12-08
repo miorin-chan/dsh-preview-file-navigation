@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-preview-file-navigation",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "description": "Workspace file tree and path search in the left sidebar.",
   "type": "module",
