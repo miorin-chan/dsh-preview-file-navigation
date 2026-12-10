@@ -223,7 +223,26 @@ function WorkspaceFiles({ wide, useMountedSession, useSessions, useWorkspaces, c
     section.className = 'left-workspace-files'
     return section
   })
+  const sessionId = useMountedSession(session => session)
+  const root = useSessions(snapshot => sessionId === undefined ? undefined : snapshot.byId[sessionId]?.cwd)
+  const turnFiles = useSessions(snapshot =>
+    sessionId === undefined ? undefined : snapshot.projectionsBySession?.[sessionId]?.values[TURN_FILES_PROJECTION_KEY],
+  ) ?? EMPTY_TURN_FILES
+  const recentCount = Object.keys(turnFiles).length
+  const workspaceTitle = useWorkspaces(snapshot => sessionId === undefined ? undefined
+    : snapshot.items.find(workspace => workspace.sessionIds.includes(sessionId))?.title
+      ?? snapshot.items.find(workspace => workspace.path === root)?.title)
+  const directoryName = root?.replace(/[\\/]+$/, '').split(/[\\/]/).pop()
+  const filesLabel = t('title')
+  const title = workspaceTitle || directoryName || root || filesLabel
+  const [view, setView] = useState<SectionView>('recent')
+  const session = useMemo(() => sessionId === undefined ? undefined : connect(sessionId), [sessionId, connect])
+  const hasWorkspace = root !== undefined && session !== undefined
+  const shown = hasWorkspace && view !== 'collapsed' && wide
+  const [activated, setActivated] = useState(shown)
+  const [searching, setSearching] = useState(false)
   useLayoutEffect(() => {
+    if (!hasWorkspace) return
     const footer = anchor.current
     if (footer === null) return
     container.toggleAttribute('data-rail', !wide)
@@ -255,33 +274,18 @@ function WorkspaceFiles({ wide, useMountedSession, useSessions, useWorkspaces, c
       container.removeEventListener('wheel', keepFileWheel)
       container.remove()
     }
-  }, [container, wide])
-
-  const sessionId = useMountedSession(session => session)
-  const root = useSessions(snapshot => sessionId === undefined ? undefined : snapshot.byId[sessionId]?.cwd)
-  const turnFiles = useSessions(snapshot =>
-    sessionId === undefined ? undefined : snapshot.projectionsBySession?.[sessionId]?.values[TURN_FILES_PROJECTION_KEY],
-  ) ?? EMPTY_TURN_FILES
-  const recentCount = Object.keys(turnFiles).length
-  const workspaceTitle = useWorkspaces(snapshot => sessionId === undefined ? undefined
-    : snapshot.items.find(workspace => workspace.sessionIds.includes(sessionId))?.title
-      ?? snapshot.items.find(workspace => workspace.path === root)?.title)
-  const directoryName = root?.replace(/[\\/]+$/, '').split(/[\\/]/).pop()
-  const filesLabel = t('title')
-  const title = workspaceTitle || directoryName || root || filesLabel
-  const [view, setView] = useState<SectionView>('recent')
-  const shown = view !== 'collapsed' && wide
-  const [activated, setActivated] = useState(shown)
-  const [searching, setSearching] = useState(false)
+  }, [container, wide, hasWorkspace])
   useLayoutEffect(() => {
     if (shown && !activated) setActivated(true)
   }, [shown, activated])
   useLayoutEffect(() => {
-    container.toggleAttribute('data-searching', searching && shown)
-  }, [container, searching, shown])
+    if (!hasWorkspace && searching) setSearching(false)
+  }, [hasWorkspace, searching])
+  useLayoutEffect(() => {
+    container.toggleAttribute('data-searching', hasWorkspace && searching && shown)
+  }, [container, hasWorkspace, searching, shown])
   const paneId = useId()
-  const session = useMemo(() => sessionId === undefined ? undefined : connect(sessionId), [sessionId, connect])
-  const prepareMotion = useSectionMotion(container, view, wide)
+  const prepareMotion = useSectionMotion(container, view, wide && hasWorkspace)
   const nextLabel = t(NEXT_LABEL[view])
   const triggerLabel = title === filesLabel ? nextLabel : `${title} · ${nextLabel}`
   const triggerProps = {
@@ -331,20 +335,10 @@ function WorkspaceFiles({ wide, useMountedSession, useSessions, useWorkspaces, c
   )
   const titleControl = wide ? <h2 className="left-workspace-files__heading">{titleButton}</h2> : titleButton
   return <>
-    <div className="left-workspace-files-anchor" ref={anchor} />
-    {createPortal(<>
+    <div className="left-workspace-files-anchor" style={{ display: 'contents' }} ref={anchor} />
+    {hasWorkspace && createPortal(<>
       <style>{sectionCss + leftFilesCss}</style>
-      {root === undefined || session === undefined ? <>
-        <header className="left-workspace-files__header">{titleControl}</header>
-        {activated && <div id={paneId} className="dsh-left-files" data-left-files-pane="" hidden={!shown}>
-          <div className="dsh-left-files__scroll">
-            <div className="dsh-left-files__empty" data-left-files-empty="no-session">
-              <IconFolderCloseRegular size={24} />
-              <div role="status">{t('noSession')}</div>
-            </div>
-          </div>
-        </div>}
-      </> : <LeftFiles
+      <LeftFiles
         {...session}
         root={root}
         titleControl={titleControl}
@@ -364,7 +358,7 @@ function WorkspaceFiles({ wide, useMountedSession, useSessions, useWorkspaces, c
         }}
         onSearchingChange={setSearching}
         t={t}
-      />}
+      />
     </>, container)}
   </>
 }

@@ -312,25 +312,20 @@ export const leftFilesCss = `
   color: var(--dsw-alias-label-primary);
 }
 
-/* Match .emptyState in @deepseek-ai/dsh-client-ui-workspace 0.2.2-rc.5
-   (src/client/rows/WorkspaceBrowser.module.css), with symmetric vertical
-   padding because the recent files section sizes to its content. */
+/* Align the quiet current-turn note with the 34px session content rail
+   (calc(var(--dsh-sidebar-row-padding, 12px) + 16px + var(--dsh-sidebar-label-gap, 6px)))
+   inside .dsh-left-files__scroll's 6px inline padding, matching dsh-watched-sessions
+   and dsh-session-list-toggle. */
 .dsh-left-files__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 24px 12px 18px;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 13px;
-  line-height: 20px;
-  text-align: center;
-}
-
-.dsh-left-files__empty > svg {
-  flex: none;
-  margin-block-end: 4px;
+  box-sizing: border-box;
+  block-size: 28px;
+  padding-inline: calc(var(--dsh-sidebar-row-padding, 12px) + 16px + var(--dsh-sidebar-label-gap, 6px) - 6px) 6px;
   color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+  line-height: 28px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dsh-left-files :is(.dsh-left-files__row, .dsh-left-files__scroll):focus-visible {

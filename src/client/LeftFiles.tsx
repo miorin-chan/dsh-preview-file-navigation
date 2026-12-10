@@ -2,7 +2,7 @@
 import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState, version as reactVersion } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
-  Button, FileTypeIcon, IconCloseFillRegular, IconFolderCloseRegular, IconFolderOpenOutlineRegular,
+  Button, FileTypeIcon, IconCloseFillRegular, IconFolderCloseRegular,
   IconFolderOpenRegular, IconSearchOutlineRegular, Tooltip, classifyFileType,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
@@ -675,9 +675,8 @@ export function LeftFiles({
               </div>
             ) : viewMode === 'recent' ? (
               rows.length === 0 ? (
-                <div className="dsh-left-files__empty" data-left-files-empty="recent">
-                  <IconFolderOpenOutlineRegular size={24} />
-                  <div role="status">{t('recentEmpty')}</div>
+                <div className="dsh-left-files__empty" data-left-files-empty="recent" role="status">
+                  {t('recentEmpty')}
                 </div>
               ) : (
                 <div role="tree" aria-label={root}>

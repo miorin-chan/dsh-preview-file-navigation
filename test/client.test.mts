@@ -159,35 +159,32 @@ test('marks alphabetic runs of workspace titles for size and weight balancing, l
   ])
 })
 
-test('empty states match the session list icon-over-text layout across all locales', async () => {
+test('hides unbound workspace files section and uses a row-level recent empty note across all locales', async () => {
   const emptyRule = leftFilesCss.match(/\.dsh-left-files__empty \{([^}]+)\}/)?.[1] ?? ''
-  assert.match(emptyRule, /display:\s*flex;/)
-  assert.match(emptyRule, /flex-direction:\s*column;/)
-  assert.match(emptyRule, /align-items:\s*center;/)
-  assert.match(emptyRule, /color:\s*var\(--dsw-alias-label-tertiary\);/)
-  assert.match(emptyRule, /font-size:\s*13px;/)
-  assert.match(emptyRule, /line-height:\s*20px;/)
-  assert.match(emptyRule, /text-align:\s*center;/)
-
-  const iconRule = leftFilesCss.match(/\.dsh-left-files__empty > svg \{([^}]+)\}/)?.[1] ?? ''
-  assert.match(iconRule, /margin-block-end:\s*4px;/)
-  assert.match(iconRule, /color:\s*var\(--dsw-alias-label-caption\);/)
+  assert.match(emptyRule, /block-size:\s*28px;/)
+  assert.match(emptyRule, /padding-inline:\s*calc\(var\(--dsh-sidebar-row-padding,\s*12px\) \+ 16px \+ var\(--dsh-sidebar-label-gap,\s*6px\) - 6px\) 6px;/)
+  assert.match(emptyRule, /color:\s*var\(--dsw-alias-label-caption\);/)
+  assert.match(emptyRule, /font-size:\s*12px;/)
+  assert.match(emptyRule, /line-height:\s*28px;/)
+  assert.doesNotMatch(leftFilesCss, /\.dsh-left-files__empty > svg/)
 
   const leftFilesSource = await readFile(new URL('../src/client/LeftFiles.tsx', import.meta.url), 'utf8')
-  assert.match(leftFilesSource, /<div className="dsh-left-files__empty" data-left-files-empty="recent">[\s\S]*?<IconFolderOpenOutlineRegular size=\{24\} \/>[\s\S]*?<div role="status">\{t\('recentEmpty'\)\}<\/div>/)
+  assert.match(leftFilesSource, /<div className="dsh-left-files__empty" data-left-files-empty="recent" role="status">\s*\{t\('recentEmpty'\)\}\s*<\/div>/)
+  assert.doesNotMatch(leftFilesSource, /IconFolderOpenOutlineRegular/)
   assert.doesNotMatch(leftFilesSource, /renderNotice\('recentEmpty'/)
 
   const indexSource = await readFile(new URL('../src/client/index.tsx', import.meta.url), 'utf8')
-  assert.match(indexSource, /<div className="dsh-left-files__empty" data-left-files-empty="no-session">[\s\S]*?<IconFolderCloseRegular size=\{24\} \/>[\s\S]*?<div role="status">\{t\('noSession'\)\}<\/div>/)
-  assert.doesNotMatch(indexSource, /<p data-left-files-notice="">\{t\('noSession'\)\}<\/p>/)
+  assert.match(indexSource, /const hasWorkspace = root !== undefined && session !== undefined/)
+  assert.match(indexSource, /if \(!hasWorkspace\) return/)
+  assert.match(indexSource, /\{hasWorkspace && createPortal\(/)
+  assert.doesNotMatch(indexSource, /data-left-files-empty="no-session"/)
 
   const locales = Object.entries(dictionaries)
   assert.equal(locales.length, 8)
   for (const [locale, dict] of locales) {
     assert.ok(dict.recentEmpty.length > 0, `${locale} recentEmpty must not be empty`)
     assert.doesNotMatch(dict.recentEmpty, /[.。]$/, `${locale} recentEmpty should omit trailing sentence period`)
-    assert.ok(dict.noSession.length > 0, `${locale} noSession must not be empty`)
-    assert.doesNotMatch(dict.noSession, /[.。]$/, `${locale} noSession should omit trailing sentence period`)
+    assert.equal('noSession' in dict, false, `${locale} should not retain unused noSession key`)
   }
 })
 
