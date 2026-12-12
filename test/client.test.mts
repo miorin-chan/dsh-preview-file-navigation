@@ -187,10 +187,3 @@ test('hides unbound workspace files section and uses a row-level recent empty no
     assert.equal('noSession' in dict, false, `${locale} should not retain unused noSession key`)
   }
 })
-
-test('inertAttributeValue preserves inert on React 18 while keeping boolean true on React 19', async () => {
-  const plugin = await client()
-  assert.equal(plugin.__test.inertAttributeValue('18.3.1'), '')
-  assert.equal(plugin.__test.inertAttributeValue('19.3.1'), true)
-  assert.equal(plugin.__test.inertAttributeValue(undefined), true)
-})

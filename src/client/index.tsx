@@ -16,7 +16,7 @@ import type { WorkspaceDirectoryEntry } from '@deepseek-ai/dsh-api-workspace-fil
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { EMPTY_TURN_FILES, TURN_FILES_PROJECTION_KEY } from '../lib/turn-files.js'
-import { LeftFiles, inertAttributeValue } from './LeftFiles.js'
+import { LeftFiles } from './LeftFiles.js'
 import type { LeftFilesProps } from './LeftFiles.js'
 import { leftFilesCss } from './LeftFiles.css.js'
 import { dictionaries, type Key } from './locale.js'
@@ -62,7 +62,6 @@ interface FooterProps extends PropsRuntime<typeof SLOT> {
 
 const sectionCss = `
 .left-workspace-files-anchor { display: contents; }
-div:has(> [data-slot="sidebar.footer.action"] > .left-workspace-files-anchor > .left-workspace-files:not([data-rail])),
 div:has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .left-workspace-files-anchor > .left-workspace-files:not([data-rail])) {
   flex-wrap: wrap;
 }
@@ -396,5 +395,3 @@ export function apply(ctx: Context): void {
     }),
   }, WorkspaceFiles)), `${ID}: left sidebar files`)
 }
-
-export const __test = { inertAttributeValue }
