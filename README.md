@@ -5,12 +5,18 @@
 Browse the current session's working directory and the files read or edited
 during the current turn below the session list in the left sidebar, and click any file to open DSH's built-in preview.
 
-- Click the workspace header or triangle
-  to cycle **current-turn files → all workspace files → collapsed** (hollow dot = read, filled dot = edited).
-- Click the magnifying glass to open **Search files or paths**; press `Esc` or the search close button
-  to return to the previous view.
+- Click the workspace name or triangle to cycle through **This turn → All files → Collapsed**.
+  Hollow dots mark files read this turn.
+  Filled dots mark edited files.
+- Click the magnifying glass to open **Search files or paths**.
+  Press `Esc` or close the search box to return to the previous view.
 
-Requires DeepSeek Harness `0.2.2-rc.5` (Web client).
+In **Plugins**, open **Workspace files** or expand it under **Workspace Modular Improvement Plan**.
+Choose a **Default view** for this browser. The initial setting is **This turn**.
+Changes take effect the next time you open or reload the page.
+Switching views in the sidebar leaves the default unchanged.
+
+Requires the DeepSeek Harness Web client. See the [manifest](package.json) for supported versions.
 Included in **Workspace Modular Improvement Plan** (`@miorin/dsh-atlas-workspace`); install either one, never both.
 Standalone install: run `pnpm install --frozen-lockfile` in this directory and select it
 in **Plugins → Add plugin** (keep the directory in place while installed).

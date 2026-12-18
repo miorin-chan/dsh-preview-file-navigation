@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, IconFolderCloseRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context } from '@deepseek-ai/cordis'
@@ -19,12 +19,14 @@ import { EMPTY_TURN_FILES, TURN_FILES_PROJECTION_KEY } from '../lib/turn-files.j
 import { LeftFiles } from './LeftFiles.js'
 import type { LeftFilesProps } from './LeftFiles.js'
 import { leftFilesCss } from './LeftFiles.css.js'
+import { createFileViews, DefaultViewSettings, type FileViews, PACKAGE_NAME } from './default-view.js'
 import { dictionaries, type Key } from './locale.js'
 import { scriptRuns } from './script-runs.js'
 import { NEXT_VIEW, SECTION_CLOSING, type SectionView, useSectionMotion } from './section-motion.js'
 
 const ID = 'dsh-preview-file-navigation'
 const SLOT = 'sidebar.footer.action'
+const CONFIG_SLOT = 'plugins.bundle.config'
 const EXCLUDED = ['.git', '.hg', '.svn', '.pnpm-store', 'node_modules']
 
 // IconTriangleRightFillRegular path from @deepseek-ai/dsh-client-ui-primitives 0.2.2-rc.5,
@@ -52,6 +54,7 @@ interface SessionFiles {
 }
 
 interface FooterProps extends PropsRuntime<typeof SLOT> {
+  readonly views: FileViews
   readonly useSessions: <T>(select: (snapshot: SessionListState) => T) => T
   readonly useWorkspaces: <T>(select: (snapshot: WorkspaceSnapshot) => T) => T
   readonly useMountedSession: <T>(select: (session: SessionId | undefined) => T) => T
@@ -213,7 +216,7 @@ div:has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .left-workspa
 .left-workspace-files [data-left-files-notice] { margin: 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; overflow-wrap: anywhere; }
 `
 
-function WorkspaceFiles({ wide, useMountedSession, useSessions, useWorkspaces, connect, expand, t }: FooterProps) {
+function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorkspaces, connect, expand, t }: FooterProps) {
   const anchor = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const restoreTriggerFocus = useRef(false)
@@ -234,7 +237,8 @@ function WorkspaceFiles({ wide, useMountedSession, useSessions, useWorkspaces, c
   const directoryName = root?.replace(/[\\/]+$/, '').split(/[\\/]/).pop()
   const filesLabel = t('title')
   const title = workspaceTitle || directoryName || root || filesLabel
-  const [view, setView] = useState<SectionView>('recent')
+  const view = useSyncExternalStore(views.subscribe, views.currentView)
+  const { setView } = views
   const session = useMemo(() => sessionId === undefined ? undefined : connect(sessionId), [sessionId, connect])
   const hasWorkspace = root !== undefined && session !== undefined
   const shown = hasWorkspace && view !== 'collapsed' && wide
@@ -364,6 +368,10 @@ function WorkspaceFiles({ wide, useMountedSession, useSessions, useWorkspaces, c
 
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(ID, dictionaries), `${ID}: dictionaries`)
+  const views = createFileViews()
+  ctx.effect(() => ctx.slots.inject(CONFIG_SLOT, () => ctx.slots.register({
+    name: CONFIG_SLOT, key: PACKAGE_NAME, locale: ID, inject: () => ({ views }),
+  }, DefaultViewSettings)), `${ID}: default view`)
   const connect = (sessionId: SessionId): SessionFiles => ({
     list: async (path, signal) => {
       const result = await ctx.remote.workspaceFiles.list(sessionId, path, signal)
@@ -390,6 +398,7 @@ export function apply(ctx: Context): void {
     name: SLOT, id: ID, order: 20, locale: ID,
     inject: () => ({
       hooks: { mountedSession: ctx.sidebarRight.mounted },
+      views,
       connect,
       expand: () => ctx.layout.toggleSidebar(),
     }),

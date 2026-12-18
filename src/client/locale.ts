@@ -1,5 +1,12 @@
+import { type KnobsLocale, withKnobsLabels } from '@miorin/dsh-plugin-knobs-ui'
+
 const keys = [
   'title',
+  'defaultView',
+  'defaultViewHint',
+  'recent',
+  'all',
+  'collapsed',
   'search',
   'empty',
   'loading',
@@ -19,11 +26,16 @@ const keys = [
   'dirActivityBoth',
 ] as const
 
-export type Key = typeof keys[number]
+export type Key = keyof typeof dictionaries.en
 
-export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt' | 'ru', Record<Key, string>> = {
+export const dictionaries = withKnobsLabels({
   en: {
     title: 'Workspace files',
+    defaultView: 'Default view',
+    defaultViewHint: 'Takes effect the next time you open or reload the page.',
+    recent: 'This turn',
+    all: 'All files',
+    collapsed: 'Collapsed',
     search: 'Search files or paths',
     empty: 'No entries',
     loading: 'Loading…',
@@ -44,6 +56,11 @@ export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt'
   },
   zh: {
     title: '工作区文件',
+    defaultView: '默认视图',
+    defaultViewHint: '下次打开或刷新页面时生效。',
+    recent: '本轮文件',
+    all: '全部文件',
+    collapsed: '收起',
     search: '搜索文件名或路径',
     empty: '没有条目',
     loading: '正在加载…',
@@ -64,6 +81,11 @@ export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt'
   },
   ja: {
     title: 'ワークスペースのファイル',
+    defaultView: '既定の表示',
+    defaultViewHint: '次にページを開くか再読み込みしたときに反映されます。',
+    recent: 'このターン',
+    all: '全ファイル',
+    collapsed: '折りたたみ',
     search: 'ファイル名またはパスを検索',
     empty: '項目がありません',
     loading: '読み込み中…',
@@ -84,6 +106,11 @@ export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt'
   },
   de: {
     title: 'Arbeitsbereichsdateien',
+    defaultView: 'Standardansicht',
+    defaultViewHint: 'Gilt, wenn du die Seite das nächste Mal öffnest oder neu lädst.',
+    recent: 'Dieser Zug',
+    all: 'Alle Dateien',
+    collapsed: 'Eingeklappt',
     search: 'Dateien oder Pfade suchen',
     empty: 'Keine Einträge',
     loading: 'Wird geladen…',
@@ -104,6 +131,11 @@ export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt'
   },
   es: {
     title: 'Archivos del espacio de trabajo',
+    defaultView: 'Vista predeterminada',
+    defaultViewHint: 'Se aplicará la próxima vez que abras o recargues la página.',
+    recent: 'Este turno',
+    all: 'Todos los archivos',
+    collapsed: 'Contraída',
     search: 'Buscar archivos o rutas',
     empty: 'No hay elementos',
     loading: 'Cargando…',
@@ -124,6 +156,11 @@ export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt'
   },
   fr: {
     title: 'Fichiers de l’espace de travail',
+    defaultView: 'Vue par défaut',
+    defaultViewHint: 'S’applique à la prochaine ouverture ou actualisation de la page.',
+    recent: 'Ce tour',
+    all: 'Tous les fichiers',
+    collapsed: 'Repliée',
     search: 'Rechercher des fichiers ou des chemins',
     empty: 'Aucun élément',
     loading: 'Chargement…',
@@ -144,6 +181,11 @@ export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt'
   },
   pt: {
     title: 'Arquivos do espaço de trabalho',
+    defaultView: 'Visualização padrão',
+    defaultViewHint: 'Entra em vigor na próxima vez que você abrir ou recarregar a página.',
+    recent: 'Este turno',
+    all: 'Todos os arquivos',
+    collapsed: 'Recolhida',
     search: 'Pesquisar arquivos ou caminhos',
     empty: 'Nenhum item',
     loading: 'Carregando…',
@@ -164,6 +206,11 @@ export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt'
   },
   ru: {
     title: 'Файлы рабочей области',
+    defaultView: 'Вид по умолчанию',
+    defaultViewHint: 'Вступит в силу при следующем открытии или обновлении страницы.',
+    recent: 'Этот ход',
+    all: 'Все файлы',
+    collapsed: 'Свёрнут',
     search: 'Поиск файлов или путей',
     empty: 'Нет элементов',
     loading: 'Загрузка…',
@@ -182,4 +229,4 @@ export const dictionaries: Record<'en' | 'zh' | 'ja' | 'de' | 'es' | 'fr' | 'pt'
     dirActivityWrite: 'Содержит файлы, изменённые в этом ходе',
     dirActivityBoth: 'Содержит файлы, прочитанные и изменённые в этом ходе',
   },
-}
+} satisfies Record<KnobsLocale, Record<typeof keys[number], string>>)
