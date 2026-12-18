@@ -26,6 +26,13 @@ This file supplements [AGENTS.md](AGENTS.md) with rules for the Workspace files 
 
 - Place the file browser below the session list in the left sidebar.
   Use the current session’s working directory and send file opens through the native right sidebar preview.
+- Default to native DSH appearance and behavior.
+  Match the spacing, alignment, and feedback of adjacent sidebar rows.
+  Prefer host controls, icons, and theme tokens.
+  Check keyboard navigation and focus in the file list and search, including narrow layouts
+  and both light and dark themes.
+- Only a general-purpose component portable to other hosts with minimal adaptation may use its own internal design.
+  Keep DSH entry points and settings native.
 - Use TypeScript for plugin source unless otherwise specified.
   Regenerate the distributed JavaScript with [the build script](scripts/build.mts).
 - The bundle targets exactly DeepSeek Harness 0.2.2-rc.5.
