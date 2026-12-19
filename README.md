@@ -25,10 +25,21 @@ in **Plugins → Add plugin** (keep the directory in place while installed).
 
 English docs show the English interface; [README.zh.md](README.zh.md) shows the Chinese interface.
 
-| | Light | Dark |
-| --- | --- | --- |
-| Current-turn files | ![Workspace files tree showing current-turn read and edited markers (light theme)](docs/assets/screenshots/turn-files-en-light.png) | ![Workspace files tree showing current-turn read and edited markers (dark theme)](docs/assets/screenshots/turn-files-en-dark.png) |
-| Workspace files header | ![Workspace files header (light theme)](docs/assets/screenshots/entry-en-light.png) | ![Workspace files header (dark theme)](docs/assets/screenshots/entry-en-dark.png) |
-| File search results | ![Workspace file search filtered to paths matching release (light theme)](docs/assets/screenshots/main-en-light.png) | ![Workspace file search filtered to paths matching release (dark theme)](docs/assets/screenshots/main-en-dark.png) |
+**Current-turn files**
+
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/turn-files-en-dark.png">
+<img width="224" alt="Workspace files tree showing current-turn read and edited markers"
+src="docs/assets/screenshots/turn-files-en-light.png"> </picture>
+
+**Workspace files header**
+
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entry-en-dark.png">
+<img width="218" alt="Workspace files header" src="docs/assets/screenshots/entry-en-light.png"> </picture>
+
+**File search results**
+
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-en-dark.png">
+<img width="224" alt="Workspace file search filtered to paths matching release"
+src="docs/assets/screenshots/main-en-light.png"> </picture>
 
 [Project documentation](docs/README.md)
