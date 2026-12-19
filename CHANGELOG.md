@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 — 2026-12-19
+
+- Add a setting to choose the default workspace files view.
+- Repin DSH type dependencies for `0.3.0-rc.4`.
+
 ## 0.1.4 — 2026-12-15
 
 - Support the DSH 0.3.0 release line.
