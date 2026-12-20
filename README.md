@@ -28,18 +28,18 @@ English docs show the English interface; [README.zh.md](README.zh.md) shows the 
 **Current-turn files**
 
 <picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/turn-files-en-dark.png">
-<img width="275" alt="Workspace files tree showing current-turn read and edited markers"
+<img width="224" alt="Workspace files tree showing current-turn read and edited markers"
 src="docs/assets/screenshots/turn-files-en-light.png"> </picture>
 
 **Workspace files header**
 
 <picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entry-en-dark.png">
-<img width="269" alt="Workspace files header" src="docs/assets/screenshots/entry-en-light.png"> </picture>
+<img width="218" alt="Workspace files header" src="docs/assets/screenshots/entry-en-light.png"> </picture>
 
 **File search results**
 
 <picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-en-dark.png">
-<img width="275" alt="Workspace file search filtered to paths matching release"
+<img width="224" alt="Workspace file search filtered to paths matching release"
 src="docs/assets/screenshots/main-en-light.png"> </picture>
 
 [Project documentation](docs/README.md)
