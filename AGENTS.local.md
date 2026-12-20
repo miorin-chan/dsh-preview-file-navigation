@@ -40,3 +40,7 @@ This file supplements [AGENTS.md](AGENTS.md) with rules for the Workspace files 
 
 `npm run build:tools` 从 `scripts/` 下的 `.mts` 生成同路径 `.mjs`，Git 跟踪 TypeScript 源码。
 Node.js 22.18 或更新版本直接运行 `.test.mts`。
+
+- Feature screenshots are defined in `scripts/shots.mts` and captured
+  with [`@miorin/dsh-plugin-shots`](https://github.com/miorin-chan/dsh-plugin-shots) (`npx @miorin/dsh-plugin-shots`,
+  or `--write` to update `docs/assets/screenshots/` in place).
