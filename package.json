@@ -43,7 +43,8 @@
     "docs/assets/screenshots/turn-files-en-dark.png",
     "docs/assets/screenshots/turn-files-en-light.png",
     "README.zh.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "engines": {
     "dsh": ">=0.3.0-alpha.1 <0.3.1-0"

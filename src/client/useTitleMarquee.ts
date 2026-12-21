@@ -1,7 +1,7 @@
 /**
  * Adapted from @deepseek-ai/dsh-client-ui-workspace 0.2.2-rc.5,
  * src/client/rows/Rows.tsx (useTitleMarquee, placeTitle, restTitle).
- * Copyright (c) 2026 DeepSeek. MIT license, see LICENSE.
+ * Copyright (c) 2026 DeepSeek. MIT license, see ../../THIRD-PARTY-NOTICES.md.
  */
 import { useCallback, useMemo, useRef } from 'react'
 import type { PointerEvent, RefObject } from 'react'
