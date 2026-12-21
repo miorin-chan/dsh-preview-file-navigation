@@ -5,6 +5,7 @@
     {
       "id": "enabled",
       "control": "switch",
+      "group": "@miorin/dsh-atlas-profile#read",
       "title": {
         "de": "Arbeitsbereichsdateien",
         "en": "Workspace files",
