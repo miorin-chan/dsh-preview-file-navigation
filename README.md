@@ -11,14 +11,15 @@ during the current turn below the session list in the left sidebar, and click an
 - Click the magnifying glass to open **Search files or paths**.
   Press `Esc` or close the search box to return to the previous view.
 
-In **Plugins**, open **Workspace files** or expand it under **Workspace Modular Improvement Plan**.
+In **Plugins**, open **Workspace files** (or expand it in **Settings → Modular Improvement Plan**).
 Choose a **Default view** for this browser. The initial setting is **This turn**.
 Changes take effect the next time you open or reload the page.
 Switching views in the sidebar leaves the default unchanged.
 
 Requires the DeepSeek Harness Web client. See the [manifest](package.json) for supported versions.
-Included in **Workspace Modular Improvement Plan** (`@miorin/dsh-atlas-workspace`); install either one, never both.
-Standalone install: run `pnpm install --frozen-lockfile` in this directory and select it
+Install `@miorin/dsh-preview-file-navigation` on its own or enable it on demand
+from **Atlas Modular Improvement Plan** (`@miorin/dsh-atlas-atlas`).
+Local install: run `pnpm install --frozen-lockfile` in this directory and select it
 in **Plugins → Add plugin** (keep the directory in place while installed).
 
 ## Screenshots
