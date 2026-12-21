@@ -16,9 +16,8 @@ Choose a **Default view** for this browser. The initial setting is **This turn**
 Changes take effect the next time you open or reload the page.
 Switching views in the sidebar leaves the default unchanged.
 
-Requires the DeepSeek Harness Web client. See the [manifest](package.json) for supported versions.
-Install `@miorin/dsh-preview-file-navigation` on its own or enable it on demand
-from **Atlas Modular Improvement Plan** (`@miorin/dsh-atlas-atlas`).
+Requires the DeepSeek Harness Web client. Install `@miorin/dsh-preview-file-navigation`
+on its own or enable it on demand from **Atlas Modular Improvement Plan** (`@miorin/dsh-atlas-atlas`).
 Local install: run `pnpm install --frozen-lockfile` in this directory and select it
 in **Plugins → Add plugin** (keep the directory in place while installed).
 

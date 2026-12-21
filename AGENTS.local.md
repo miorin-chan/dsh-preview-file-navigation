@@ -35,8 +35,7 @@ This file supplements [AGENTS.md](AGENTS.md) with rules for the Workspace files 
   Keep DSH entry points and settings native.
 - Use TypeScript for plugin source unless otherwise specified.
   Regenerate the distributed JavaScript with [the build script](scripts/build.mts).
-- The bundle targets exactly DeepSeek Harness 0.2.2-rc.5.
-  Follow the [build and verification instructions](docs/README.md) when changing the source or runtime version.
+- Follow the [build and verification instructions](docs/README.md) when changing the source or upgrading DSH.
 
 `npm run build:tools` 从 `scripts/` 下的 `.mts` 生成同路径 `.mjs`，Git 跟踪 TypeScript 源码。
 Node.js 22.18 或更新版本直接运行 `.test.mts`。
