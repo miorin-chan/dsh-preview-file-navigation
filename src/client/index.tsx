@@ -65,7 +65,9 @@ interface FooterProps extends PropsRuntime<typeof SLOT> {
 
 const sectionCss = `
 .left-workspace-files-anchor { display: contents; }
-div:has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .left-workspace-files-anchor > .left-workspace-files:not([data-rail])) {
+/* The footer is a flex row. Wrapping gives the wide section its own line and stacks the
+   36px buttons with other plugins' entries in the 56px collapsed rail. */
+div:has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .left-workspace-files-anchor > .left-workspace-files) {
   flex-wrap: wrap;
 }
 .left-workspace-files {

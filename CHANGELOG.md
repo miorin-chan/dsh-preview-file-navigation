@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Stack the collapsed-sidebar buttons with those of other plugins instead of clipping them.
+
 ## 0.1.5 — 2026-12-19
 
 - Add a setting to choose the default workspace files view.

@@ -218,6 +218,12 @@ test('section tri-state cycles all -> collapsed -> recent -> all and uses hollow
   assert.match(source, /\.left-workspace-files__trigger\[data-view='recent'\] \.left-workspace-files__arrow path \{\s*fill-opacity:\s*0;\s*stroke-opacity:\s*1;\s*\}/)
 })
 
+test('the footer row wraps in the collapsed rail too, so its buttons stack instead of overflowing 56px', async () => {
+  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /> \.left-workspace-files-anchor > \.left-workspace-files\)\s*\{\s*flex-wrap:\s*wrap;/)
+  assert.doesNotMatch(source, /:not\(\[data-rail\]\)\)\s*\{\s*flex-wrap/)
+})
+
 test('sidebar panes preserve a definite height, share unused space, and split evenly when both overflow', async () => {
   const source = await readFile(new URL('../src/client/index.tsx', import.meta.url), 'utf8')
   assert.match(source, /\[data-sidebar-scrollport\] :has\(> \[data-sidebar-list-area\] \+ \.left-workspace-files\[data-open\]\) \{\s*block-size:\s*100%;\s*\}/)
