@@ -82,7 +82,7 @@ export function DefaultViewSettings({ view, views, t }: SettingsProps) {
   const [failed, setFailed] = useState(false)
   if (view !== 'page') return null
   return (
-    <KnobsPanel scope={PACKAGE_NAME} heading={t('title')} styles={viewStyles}>
+    <KnobsPanel scope={PACKAGE_NAME} heading={t('title')} note={t('localOnly')} styles={viewStyles}>
       <KnobRow
         data-dsh-default-view=""
         wrap="wide"
