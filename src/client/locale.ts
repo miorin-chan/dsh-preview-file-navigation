@@ -107,7 +107,7 @@ export const dictionaries = withKnobsLabels({
   de: {
     title: 'Arbeitsbereichsdateien',
     defaultView: 'Standardansicht',
-    defaultViewHint: 'Gilt, wenn du die Seite das nächste Mal öffnest oder neu lädst.',
+    defaultViewHint: 'Gilt, wenn Sie die Seite das nächste Mal öffnen oder neu laden.',
     recent: 'Dieser Zug',
     all: 'Alle Dateien',
     collapsed: 'Eingeklappt',
@@ -132,7 +132,7 @@ export const dictionaries = withKnobsLabels({
   es: {
     title: 'Archivos del espacio de trabajo',
     defaultView: 'Vista predeterminada',
-    defaultViewHint: 'Se aplicará la próxima vez que abras o recargues la página.',
+    defaultViewHint: 'Se aplicará la próxima vez que abra o recargue la página.',
     recent: 'Este turno',
     all: 'Todos los archivos',
     collapsed: 'Contraída',
