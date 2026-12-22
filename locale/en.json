@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Workspace files",
-    "description": "Select the workspace name below the session list in the left sidebar to browse or search the current session’s working directory. Select a file to open it in the built-in preview.",
+    "description": "Browse and search the current session’s files from the left sidebar, and click one to preview it.",
     "detail": "docs/DETAIL.md"
   }
 }

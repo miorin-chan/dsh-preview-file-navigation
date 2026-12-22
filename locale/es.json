@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Archivos del espacio de trabajo",
-    "description": "Selecciona el nombre del espacio de trabajo debajo de la lista de sesiones en la barra lateral izquierda para explorar el directorio de trabajo de la sesión actual o buscar en él. Selecciona un archivo para abrirlo en la vista previa integrada."
+    "description": "Explore y busque los archivos de la sesión actual en la barra lateral izquierda y haga clic en uno para previsualizarlo."
   }
 }
