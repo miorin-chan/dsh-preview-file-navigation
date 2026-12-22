@@ -17,9 +17,8 @@ This file supplements [AGENTS.md](AGENTS.md) with rules for the Workspace files 
   Before closing a task, update the product design with approved decisions and link back to it.
 - Keep Plugin Manager copy in `locale/*.json` and runtime copy in [the client dictionary](src/client/locale.ts).
   Update all eight locales (`en`, `zh`, `ja`, `de`, `es`, `fr`, `pt`, and `ru`).
-- Keep the plugin detail page short and easy to scan.
-  Use plain language and show only what the user needs to know or do right away.
-  Reveal details as needed.
+- Keep the plugin page to a short `meta.description` plus one image and a guide link in `docs/DETAIL.md` (English)
+  and `docs/DETAIL.zh.md` (Chinese); other locales fall back to English.
 - Format edited Markdown with the [standalone reflow script](docs/scripts/reflow).
 
 ## Implementation and verification
