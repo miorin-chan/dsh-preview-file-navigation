@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { test } from 'node:test'
-import { applyTurnFilesEvent, initTurnFiles, normalizeWorkspaceRelativePath } from '../lib/host-turn-files.js'
+import { applyTurnFilesEvent, initTurnFiles, normalizeWorkspaceRelativePath, parseToolCall } from '../lib/host-turn-files.js'
 import { EMPTY_TURN_FILES, TURN_FILES_PROJECTION_KEY } from '../lib/turn-files.js'
 
 function turnStart(turn) {
@@ -158,6 +158,71 @@ test('ignores failed tools, outside paths, malformed args, and preserves referen
   state = applyTurnFilesEvent(state, toolCall('r4', 'read', { file_path: '/etc/passwd' }))
   state = applyTurnFilesEvent(state, toolResult('r4', { meta: { path: '/etc/passwd' } }))
   assert.equal(state.files, recordedFiles)
+})
+
+test('parseToolCall skips JSON.parse for unrelated tools and preserves supported-tool parsing', (t) => {
+  const parseMock = t.mock.method(JSON, 'parse')
+
+  for (const [name, rawArgs] of [
+    ['bash', '{"command":"ls"}'],
+    ['grep', '{"file_path":"src/a.ts"}'],
+    ['', '{"file_path":"src/a.ts"}'],
+    ['toString', '{bad json'],
+    ['__proto__', '{bad json'],
+  ]) {
+    assert.equal(parseToolCall(name, rawArgs), undefined)
+  }
+  assert.equal(parseMock.mock.callCount(), 0)
+
+  // Valid cases across all 6 supported tools
+  assert.deepEqual(parseToolCall('read', '{"file_path":"src/a.ts"}'), {
+    action: 'read', paths: ['src/a.ts'], tool: 'read',
+  })
+  assert.deepEqual(parseToolCall('read_image', '{"file_path":"img/a.png"}'), {
+    action: 'read', paths: ['img/a.png'], tool: 'read_image',
+  })
+  assert.deepEqual(parseToolCall('write', '{"file_path":"src/b.ts"}'), {
+    action: 'write', paths: ['src/b.ts'], tool: 'write',
+  })
+  assert.deepEqual(parseToolCall('edit', '{"file_path":"src/c.ts"}'), {
+    action: 'write', paths: ['src/c.ts'], tool: 'edit',
+  })
+  assert.deepEqual(
+    parseToolCall('apply_patch', JSON.stringify({ input: '*** Add File: a.ts\n*** Update File: b.ts' })),
+    { action: 'write', paths: ['a.ts', 'b.ts'], tool: 'apply_patch' },
+  )
+  assert.deepEqual(parseToolCall('str_replace_editor', '{"command":"view","path":"README.md"}'), {
+    action: 'read', paths: ['README.md'], tool: 'str_replace_editor',
+  })
+  for (const command of ['create', 'str_replace', 'insert']) {
+    assert.deepEqual(parseToolCall('str_replace_editor', JSON.stringify({ command, path: 'notes.md' })), {
+      action: 'write', paths: ['notes.md'], tool: 'str_replace_editor',
+    })
+  }
+
+  // Malformed JSON and invalid arguments across all 6 supported tools
+  for (const [name, rawArgs] of [
+    ['read', '{bad json'],
+    ['read', 'null'],
+    ['read', '["src/a.ts"]'],
+    ['read', '{"file_path":""}'],
+    ['read_image', '{bad json'],
+    ['read_image', '{"file_path":1}'],
+    ['write', '{bad json'],
+    ['write', '{}'],
+    ['edit', '{bad json'],
+    ['edit', '{"file_path":""}'],
+    ['apply_patch', '{bad json'],
+    ['apply_patch', '{"input":123}'],
+    ['apply_patch', '{"input":"no patch headers"}'],
+    ['str_replace_editor', '{bad json'],
+    ['str_replace_editor', '{"command":"view","path":""}'],
+    ['str_replace_editor', '{"command":"undo_edit","path":"a.ts"}'],
+  ]) {
+    assert.equal(parseToolCall(name, rawArgs), undefined)
+  }
+
+  assert.equal(parseMock.mock.callCount(), 25)
 })
 
 test('built host plugin registers summary-excluded projection with valid schemas', async () => {

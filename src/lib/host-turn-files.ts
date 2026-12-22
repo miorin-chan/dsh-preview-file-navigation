@@ -22,6 +22,9 @@ export const EMPTY_PENDING: Readonly<Record<string, PendingToolCall>> = Object.f
 
 const STR_REPLACE_DIR_PREFIX = "Here's the files and directories up to 2 levels deep in "
 const PATCH_HEADER_PATTERN = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/
+const TRACKED_TOOLS: ReadonlySet<string> = new Set<PendingToolCall['tool']>([
+  'read', 'read_image', 'write', 'edit', 'apply_patch', 'str_replace_editor',
+])
 
 /** Initialize projection state from immutable session header metadata. */
 export function initTurnFiles(header: Pick<SessionHeader, 'cwd'>): TurnFilesState {
@@ -72,6 +75,7 @@ export function parsePatchPaths(input: string): string[] {
 
 /** Parse a `tool/call` event into a tracked file operation, or `undefined` if unrelated. */
 export function parseToolCall(name: string, rawArgs: string): PendingToolCall | undefined {
+  if (!TRACKED_TOOLS.has(name)) return undefined
   let args: unknown
   try {
     args = JSON.parse(rawArgs)
