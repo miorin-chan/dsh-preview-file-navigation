@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 — 2026-12-22
 
 - Stack the collapsed-sidebar buttons with those of other plugins instead of clipping them.
 - Noted on the detail page that these settings are saved only in the current browser or desktop app.
+- Filter tool names before parsing turn file arguments, expose the native plugin switch to Atlas,
+  unify third-party notices, and align localized copy.
 
 ## 0.1.5 — 2026-12-19
 
