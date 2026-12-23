@@ -217,6 +217,7 @@ export const leftFilesCss = `
   margin-inline-start: 6px;
   border: 1.5px solid currentColor;
   border-radius: 50%;
+  corner-shape: round;
   color: var(--dsw-alias-state-business-primary);
   forced-color-adjust: none;
 }
