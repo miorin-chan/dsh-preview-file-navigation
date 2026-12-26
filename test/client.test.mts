@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Script } from 'node:vm'
 import { test } from 'node:test'
-import * as jsx from 'react/jsx-runtime'
+import {
+  assertEightLocaleParity,
+  createMemoryStorage,
+  createTestContext,
+  installDomEnvironment,
+  loadClientBundle,
+} from '@miorin/dsh-plugin-test-kit'
 import { leftFilesCss } from '../src/client/LeftFiles.css.ts'
 import { dictionaries } from '../src/client/locale.ts'
 import { scriptRuns } from '../src/client/script-runs.ts'
@@ -10,162 +15,222 @@ import { NEXT_VIEW } from '../src/client/section-motion.ts'
 import { ancestorActivities, buildRecentTreeRows } from '../lib/turn-files.js'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+const clientUrl = new URL('../client.js', import.meta.url)
 const viewKey = 'dsh.preview-file-navigation.default-view.v1'
 
-async function client(browser = {}, react = {}) {
-  let registration
-  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
-  const window = Object.create(browser)
-  window.__ModuleLoader__ = { load(entry) { registration = entry } }
-  new Script(source).runInNewContext({ window })
-  assert.equal(registration?.id, manifest.name)
-  return registration.factory(id => {
-    if (id === 'react') return react
-    if (id === 'react/jsx-runtime') return jsx
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return { SegmentedControl: 'SegmentedControl' }
-    assert.equal(id, 'react-dom')
-    return {}
-  })
+function loadPlugin() {
+  return loadClientBundle(clientUrl, { expectedId: manifest.name })
 }
 
-function apply(plugin) {
-  const effects = []
-  const entries = new Map()
-  const dictionaries = new Map()
-  const ctx = {
-    effect: effect => effects.push(effect()),
-    sidebarRight: { mounted: {} },
-    locale: { register: (id, labels) => {
-      dictionaries.set(id, labels)
-      return () => dictionaries.delete(id)
-    } },
-    slots: {
-      inject: (slot, setup) => {
-        assert.ok(['sidebar.footer.action', 'plugins.bundle.config'].includes(slot))
-        return setup()
-      },
-      register: (options, component) => {
-        entries.set(options.name, { options, component })
-        return () => entries.delete(options.name)
-      },
-    },
+function withWindow(browser: unknown, fn: () => void) {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { value: browser, configurable: true, writable: true })
+  try {
+    fn()
+  } finally {
+    if (prev !== undefined) Object.defineProperty(globalThis, 'window', prev)
+    else Reflect.deleteProperty(globalThis, 'window')
   }
+}
+
+function apply(plugin: { apply(ctx: unknown): void }) {
+  const ctx = createTestContext({
+    activeLocale: 'zh',
+    services: { sidebarRight: { mounted: {} } },
+  })
   plugin.apply(ctx)
   return {
-    entries, dictionaries,
-    sidebar: entries.get('sidebar.footer.action'),
-    settings: entries.get('plugins.bundle.config'),
-    dispose() { for (const dispose of effects.reverse()) dispose() },
+    ctx,
+    sidebar: ctx.slots.require('sidebar.footer.action'),
+    settings: ctx.slots.require('plugins.bundle.config'),
+    dispose() { ctx.disposeSync() },
   }
 }
 
-test('registers only the sidebar and the package settings and disposes both', async () => {
-  const { entries, dictionaries, sidebar, settings, dispose } = apply(await client())
-  assert.deepEqual([...entries.keys()].sort(), ['plugins.bundle.config', 'sidebar.footer.action'])
+test('registers only the sidebar and the package settings and disposes both', () => {
+  const { ctx, sidebar, settings, dispose } = apply(loadPlugin().plugin)
+  assert.equal(ctx.slots.size, 2)
+  assert.equal(ctx.slots.entries('plugins.bundle.config').length, 1)
+  assert.equal(ctx.slots.entries('sidebar.footer.action').length, 1)
   assert.equal(sidebar.options.id, 'dsh-preview-file-navigation')
   assert.equal(settings.options.key, manifest.name)
   assert.equal(settings.options.locale, sidebar.options.locale)
-  assert.equal(Object.keys(dictionaries.get('dsh-preview-file-navigation')).length, 8)
+  assert.equal(Object.keys(ctx.locale.getNamespace('dsh-preview-file-navigation') ?? {}).length, 8)
   dispose()
-  assert.equal(entries.size, 0)
-  assert.equal(dictionaries.size, 0)
+  ctx.assertClean()
 })
 
-test('the page takes its view at apply, before sidebar mount, and keeps manual choices across remounts', async () => {
+test('the page takes its view at apply, before sidebar mount, and keeps manual choices across remounts', () => {
   const otherKey = 'dsh.session-list-toggle.default-view.v1'
-  const storage = new Map([[otherKey, 'all']])
-  const plugin = await client({ localStorage: {
-    getItem: key => storage.get(key) ?? null,
-    setItem: (key, value) => storage.set(key, value),
-  } })
-  const { settings, sidebar } = apply(plugin)
-  const preferences = settings.options.inject().views
-  const changes = []
-  const unsubscribe = preferences.subscribe(() => changes.push([preferences.currentView(), preferences.defaultView()]))
-  assert.equal(preferences.defaultView(), 'recent')
-  assert.equal(preferences.saveDefaultView('collapsed'), true)
-  const { views } = sidebar.options.inject()
-  assert.equal(views.currentView(), 'recent')
-  views.setView(NEXT_VIEW[views.currentView()])
-  assert.equal(sidebar.options.inject().views.currentView(), 'all')
-  assert.equal(settings.options.inject().views.defaultView(), 'collapsed')
-  assert.deepEqual([...storage], [[otherKey, 'all'], [viewKey, 'collapsed']])
-  unsubscribe()
+  const env = installDomEnvironment({
+    fromUrl: import.meta.url,
+    initialStorage: { [otherKey]: 'all' },
+  })
+  const loaded = loadPlugin()
+  const first = apply(loaded.plugin)
+  const extraDisposers: Array<() => void> = []
+  try {
+    const preferences = first.settings.options.inject!().views as {
+      currentView: () => string
+      defaultView: () => string
+      subscribe: (listener: () => void) => () => void
+      setView: (next: string) => void
+      saveDefaultView: (next: string) => boolean
+    }
+    const changes: string[][] = []
+    const unsubscribe = preferences.subscribe(() => changes.push([preferences.currentView(), preferences.defaultView()]))
+    assert.equal(preferences.defaultView(), 'recent')
+    assert.equal(preferences.saveDefaultView('collapsed'), true)
+    const { views } = first.sidebar.options.inject!() as { views: typeof preferences }
+    assert.equal(views.currentView(), 'recent')
+    views.setView(NEXT_VIEW[views.currentView() as keyof typeof NEXT_VIEW])
+    assert.equal((first.sidebar.options.inject!().views as typeof preferences).currentView(), 'all')
+    assert.equal((first.settings.options.inject!().views as typeof preferences).defaultView(), 'collapsed')
+    assert.deepEqual(env.localStorage.snapshot(), { [otherKey]: 'all', [viewKey]: 'collapsed' })
+    unsubscribe()
 
-  for (const value of ['collapsed', 'all', 'recent']) {
-    assert.equal(preferences.saveDefaultView(value), true)
-    const nextPage = apply(plugin).sidebar.options.inject().views
-    assert.equal(nextPage.currentView(), value)
-    nextPage.setView(NEXT_VIEW[value])
-    assert.equal(nextPage.defaultView(), value)
-    assert.equal(storage.get(viewKey), value)
-    assert.equal(views.currentView(), 'all')
+    for (const value of ['collapsed', 'all', 'recent']) {
+      assert.equal(preferences.saveDefaultView(value), true)
+      const next = apply(loaded.plugin)
+      extraDisposers.push(() => {
+        next.dispose()
+        next.ctx.assertClean()
+      })
+      const nextPage = next.sidebar.options.inject!().views as typeof preferences
+      assert.equal(nextPage.currentView(), value)
+      nextPage.setView(NEXT_VIEW[value as keyof typeof NEXT_VIEW])
+      assert.equal(nextPage.defaultView(), value)
+      assert.equal(env.localStorage.getItem(viewKey), value)
+      assert.equal(views.currentView(), 'all')
+    }
+    assert.deepEqual(changes, [['recent', 'collapsed'], ['all', 'collapsed']])
+  } finally {
+    for (const clean of extraDisposers.reverse()) clean()
+    first.dispose()
+    first.ctx.assertClean()
+    env.restore()
   }
-  assert.deepEqual(changes, [['recent', 'collapsed'], ['all', 'collapsed']])
 })
 
-test('invalid or blocked storage falls back to this turn and never prevents manual navigation', async () => {
+test('invalid or blocked storage falls back to this turn and never prevents manual navigation', () => {
   const blocked = () => { throw new Error('Storage denied') }
-  for (const browser of [
+  const blockedStorage = createMemoryStorage()
+  blockedStorage.setBlocked(true)
+  const browsers: unknown[] = [
+    undefined,
     {},
     { get localStorage() { return blocked() } },
-    { localStorage: { getItem: blocked, setItem: blocked } },
-    ...['', 'ALL', 'all ', 'constructor', '__proto__'].map(value => ({ localStorage: { getItem: () => value } })),
-  ]) {
-    const { views } = apply(await client(browser)).sidebar.options.inject()
-    assert.equal(views.currentView(), 'recent')
-    assert.equal(views.saveDefaultView('all'), false)
-    assert.equal(views.defaultView(), 'recent')
-    views.setView('collapsed')
-    assert.equal(views.currentView(), 'collapsed')
+    { localStorage: blockedStorage },
+    ...['', 'ALL', 'all ', 'constructor', '__proto__'].map(value => {
+      const storage = createMemoryStorage({ [viewKey]: value })
+      storage.setBlocked({ write: true })
+      return { localStorage: storage }
+    }),
+  ]
+  const loaded = loadPlugin()
+  for (const browser of browsers) {
+    withWindow(browser, () => {
+      const { ctx, sidebar, dispose } = apply(loaded.plugin)
+      try {
+        const views = sidebar.options.inject!().views as {
+          currentView: () => string
+          defaultView: () => string
+          setView: (next: string) => void
+          saveDefaultView: (next: string) => boolean
+        }
+        assert.equal(views.currentView(), 'recent')
+        assert.equal(views.saveDefaultView('all'), false)
+        assert.equal(views.defaultView(), 'recent')
+        views.setView('collapsed')
+        assert.equal(views.currentView(), 'collapsed')
+      } finally {
+        dispose()
+        ctx.assertClean()
+      }
+    })
   }
 })
 
-test('the detail page keeps the saved option on failure, announces the error and supports retry', async () => {
-  let saved = 'all'
-  let failed = false
-  const localStorage = {
-    getItem: () => saved,
-    setItem: (_key, value) => { throw new Error(`Cannot save ${value}`) },
+test('the detail page keeps the saved option on failure, announces the error and supports retry', () => {
+  const env = installDomEnvironment({
+    fromUrl: import.meta.url,
+    initialStorage: { [viewKey]: 'all' },
+  })
+  const loaded = loadPlugin()
+  const roots = loaded.createRootManager()
+  const { ctx, settings, dispose } = apply(loaded.plugin)
+  try {
+    const views = settings.options.inject!().views as {
+      currentView: () => string
+      saveDefaultView: (next: string) => boolean
+    }
+    const summaryRoot = roots.mountSlot(settings, {
+      locale: ctx.locale,
+      ownerProps: { view: 'summary' },
+    })
+    assert.ok(!summaryRoot.container.firstChild)
+    summaryRoot.unmount()
+
+    const pageRoot = roots.mountSlot(settings, {
+      locale: ctx.locale,
+      ownerProps: { view: 'page' },
+    })
+    const row = pageRoot.container.querySelector('[data-dsh-default-view]')
+    assert.ok(row)
+    assert.equal(row.getAttribute('data-dsh-default-view'), '')
+    assert.equal(row.getAttribute('data-knobs-wrap'), 'wide')
+    assert.equal(row.querySelector('.knobs-title')?.textContent, '默认视图')
+    assert.equal(row.querySelector('.knobs-desc')?.textContent, '下次打开或刷新页面时生效。')
+
+    const control = row.querySelector('[role="tablist"].dsh-file-views')
+    assert.ok(control)
+    const tabs = () => Array.from(row.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
+    assert.deepEqual(tabs().map(tab => tab.textContent), ['本轮文件', '全部文件', '收起'])
+    const selected = () => tabs().map(tab => tab.getAttribute('aria-selected'))
+    assert.deepEqual(selected(), ['false', 'true', 'false'])
+
+    const feedback = () => pageRoot.container.querySelector('[role="alert"]')
+    const controlWrap = row.querySelector('.knobs-control')
+    assert.ok(controlWrap)
+
+    env.localStorage.setBlocked({ write: true })
+    roots.act(() => { tabs()[2].click() })
+    const alert = feedback()
+    assert.ok(alert)
+    assert.equal(alert.textContent, dictionaries.zh.saveFailed)
+    assert.equal(controlWrap.getAttribute('aria-describedby'), alert.id)
+    assert.deepEqual(selected(), ['false', 'true', 'false'])
+
+    // A silent no-op must not select the requested value either.
+    const originalSetItem = env.localStorage.setItem
+    env.localStorage.setBlocked(false)
+    env.localStorage.setItem = () => {}
+    roots.act(() => { tabs()[0].click() })
+    assert.deepEqual(selected(), ['false', 'true', 'false'])
+    assert.ok(feedback())
+
+    env.localStorage.setItem = originalSetItem
+    assert.equal(views.saveDefaultView('constructor'), false)
+    assert.equal(env.localStorage.getItem(viewKey), 'all')
+
+    roots.act(() => { tabs()[0].click() })
+    assert.ok(!feedback())
+    assert.deepEqual(selected(), ['true', 'false', 'false'])
+    assert.equal(env.localStorage.getItem(viewKey), 'recent')
+    assert.equal(views.currentView(), 'all')
+  } finally {
+    roots.unmountAll()
+    dispose()
+    ctx.assertClean()
+    env.restore()
   }
-  const { settings } = apply(await client({ localStorage }, {
-    useId: () => 'files',
-    useState: () => [failed, next => { failed = next }],
-    useSyncExternalStore: (_, snapshot) => snapshot(),
-  }))
-  const props = { ...settings.options.inject(), t: key => dictionaries.zh[key] }
-  assert.equal(settings.component({ ...props, view: 'summary' }), null)
-  const row = () => settings.component({ ...props, view: 'page' }).props.children.props
-  assert.equal(row()['data-dsh-default-view'], '')
-  assert.equal(row().wrap, 'wide')
-  assert.equal(row().title, '默认视图')
-  assert.equal(row().description, '下次打开或刷新页面时生效。')
-  assert.equal(row().control.type, 'SegmentedControl')
-  const control = row().control.props
-  assert.deepEqual(Array.from(control.options, option => option.label), ['本轮文件', '全部文件', '收起'])
-  assert.equal(control.value, 'all')
-  control.onChange('collapsed')
-  assert.equal(row().feedback.tone, 'alert')
-  assert.equal(row().feedback.text, dictionaries.zh.saveFailed)
-  assert.equal(row().control.props.value, 'all')
-  localStorage.setItem = () => {} // A silent no-op must not select the requested value either.
-  control.onChange('recent')
-  assert.equal(row().control.props.value, 'all')
-  localStorage.setItem = (_, value) => { saved = value }
-  control.onChange('constructor')
-  assert.equal(saved, 'all')
-  control.onChange('recent')
-  assert.equal(row().feedback, undefined)
-  assert.equal(row().control.props.value, 'recent')
-  assert.equal(saved, 'recent')
-  assert.equal(props.views.currentView(), 'all')
 })
 
 test('all eight locales name the default view, its choices and save errors', () => {
+  assertEightLocaleParity(dictionaries)
   for (const [locale, dict] of Object.entries(dictionaries)) {
     const options = [dict.recent, dict.all, dict.collapsed]
     assert.equal(new Set(options).size, 3, locale)
-    for (const text of [dict.defaultView, dict.defaultViewHint, dict.saveFailed, ...options]) assert.ok(text.trim(), locale)
   }
   const { defaultView, defaultViewHint, recent, all, collapsed } = dictionaries.en
   assert.equal(defaultView, 'Default view')
