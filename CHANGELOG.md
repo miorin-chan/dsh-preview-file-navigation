@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7 — 2026-12-26
+
+- Support the DSH 0.4.0 release line (workspace client types and colon remote service key).
+- Keep file activity marks circular.
+
 ## 0.1.6 — 2026-12-22
 
 - Stack the collapsed-sidebar buttons with those of other plugins instead of clipping them.
