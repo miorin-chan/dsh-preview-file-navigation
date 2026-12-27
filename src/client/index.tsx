@@ -13,9 +13,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { WorkspaceDirectoryEntry } from '@deepseek-ai/dsh-api-workspace-files/types'
+import type { WorkspaceDirectoryEntry, WorkspaceLocation } from '@deepseek-ai/dsh-api-workspace-files/types'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-working-directory/types'
 import { EMPTY_TURN_FILES, TURN_FILES_PROJECTION_KEY } from '../lib/turn-files.js'
 import { LeftFiles } from './LeftFiles.js'
 import type { LeftFilesProps } from './LeftFiles.js'
@@ -46,7 +47,85 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'remote', 'remote:workspaceFiles']
+export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote:workspaceFiles']
+
+interface WorkingDirectoryHostSnapshot {
+  readonly id?: string
+  readonly cwd?: string
+}
+
+interface ObservableSource<T> {
+  readonly subscribe: (listener: () => void) => () => void
+  readonly getSnapshot: () => T
+}
+
+const NO_HOST_SOURCE: ObservableSource<WorkingDirectoryHostSnapshot | null | undefined> = {
+  subscribe: () => () => {},
+  getSnapshot: () => null,
+}
+
+function isWindowsStylePath(value: string): boolean {
+  return /^[A-Za-z]:[/\\]/.test(value) || value.startsWith('\\\\')
+}
+
+function resolveWorkspacePath(cwd: string | undefined, path: string): string {
+  if (path.startsWith('/') || isWindowsStylePath(path)) return path
+  if (cwd === undefined || cwd === '') return path
+  const separator = isWindowsStylePath(cwd) && cwd.includes('\\') ? '\\' : '/'
+  const base = cwd.replace(/[/\\]+$/, '')
+  const relative = path.replace(/^(?:\.?[/\\])+/, '')
+  return `${base}${separator}${relative}`
+}
+
+function encodeSegment(segment: string): string {
+  return encodeURIComponent(segment).replace(/%3A/gi, ':')
+}
+
+/**
+ * Matches `@deepseek-ai/dsh-util-workspace-path` `fileAddressFor` / `sessionFileAddress`.
+ */
+export function fileAddressFor(
+  sessionId: string,
+  cwd: string | undefined,
+  path: string,
+  hostId?: string,
+): string {
+  const normalized = resolveWorkspacePath(cwd, path).replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+  const query = hostId !== undefined && hostId.length > 0 ? `?host=${encodeURIComponent(hostId)}` : ''
+  return `dsh-resource://file/session/${encodeSegment(sessionId)}/${normalized.split('/').map(encodeSegment).join('/')}${query}`
+}
+
+export function createSessionFiles(
+  remote: Pick<Context['remote'], 'workspaceFiles'>,
+  sidebarRight: Pick<Context['sidebarRight'], 'mounted' | 'openResource'>,
+  sidebarRightTabs: Pick<Context['sidebarRightTabs'], 'candidates'>,
+  sessionId: SessionId,
+  root: string,
+  hostId?: string,
+): SessionFiles {
+  const locationOf = (path: string): WorkspaceLocation => (hostId === undefined || hostId === '' ? { path } : { path, hostId })
+  return {
+    list: async (path, signal) => {
+      const result = await remote.workspaceFiles.list(sessionId, locationOf(path), signal)
+      if (!result.ok) throw result.error
+      return result.value.entries.filter((entry: WorkspaceDirectoryEntry) => !entry.name.startsWith('.'))
+    },
+    search: async (query, signal) => {
+      const result = await remote.workspaceFiles.search(sessionId, locationOf(root), {
+        query, excludedPaths: EXCLUDED, includeHidden: false, respectGitignore: true,
+      }, signal)
+      if (!result.ok) throw result.error
+      return result.value.matches
+    },
+    open: path => {
+      if (sidebarRight.mounted.getSnapshot() !== sessionId) return false
+      const address = fileAddressFor(sessionId, root, path, hostId)
+      if (sidebarRightTabs.candidates(address).length === 0) return false
+      sidebarRight.openResource(address)
+      return true
+    },
+  }
+}
 
 interface SessionFiles {
   readonly list: LeftFilesProps['list']
@@ -59,7 +138,8 @@ interface FooterProps extends PropsRuntime<typeof SLOT> {
   readonly useSessions: <T>(select: (snapshot: SessionListState) => T) => T
   readonly useWorkspaces: <T>(select: (snapshot: WorkspaceSnapshot) => T) => T
   readonly useMountedSession: <T>(select: (session: SessionId | undefined) => T) => T
-  readonly connect: (sessionId: SessionId) => SessionFiles
+  readonly observeHost: (sessionId: SessionId | undefined) => ObservableSource<WorkingDirectoryHostSnapshot | null | undefined>
+  readonly connect: (sessionId: SessionId, root: string, hostId?: string) => SessionFiles
   readonly expand: () => void
   readonly t: (key: Key) => string
 }
@@ -219,7 +299,7 @@ div:has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .left-workspa
 .left-workspace-files [data-left-files-notice] { margin: 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; overflow-wrap: anywhere; }
 `
 
-function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorkspaces, connect, expand, t }: FooterProps) {
+function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorkspaces, observeHost, connect, expand, t }: FooterProps) {
   const anchor = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const restoreTriggerFocus = useRef(false)
@@ -229,7 +309,14 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
     return section
   })
   const sessionId = useMountedSession(session => session)
-  const root = useSessions(snapshot => sessionId === undefined ? undefined : snapshot.byId[sessionId]?.cwd)
+  const hostSource = useMemo(() => observeHost(sessionId), [observeHost, sessionId])
+  const execHost = useSyncExternalStore(hostSource.subscribe, hostSource.getSnapshot) ?? undefined
+  const hostId = execHost?.id
+  const projectedCwd = useSessions(snapshot =>
+    sessionId === undefined ? undefined : snapshot.projectionsBySession?.[sessionId]?.values?.workingDirectory,
+  )
+  const sessionCwd = useSessions(snapshot => sessionId === undefined ? undefined : snapshot.byId[sessionId]?.cwd)
+  const root = execHost?.cwd ?? (typeof projectedCwd === 'string' ? projectedCwd : sessionCwd)
   const turnFiles = useSessions(snapshot =>
     sessionId === undefined ? undefined : snapshot.projectionsBySession?.[sessionId]?.values[TURN_FILES_PROJECTION_KEY],
   ) ?? EMPTY_TURN_FILES
@@ -242,7 +329,10 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
   const title = workspaceTitle || directoryName || root || filesLabel
   const view = useSyncExternalStore(views.subscribe, views.currentView)
   const { setView } = views
-  const session = useMemo(() => sessionId === undefined ? undefined : connect(sessionId), [sessionId, connect])
+  const session = useMemo(
+    () => (sessionId === undefined || root === undefined ? undefined : connect(sessionId, root, hostId)),
+    [sessionId, root, hostId, connect],
+  )
   const hasWorkspace = root !== undefined && session !== undefined
   const shown = hasWorkspace && view !== 'collapsed' && wide
   const [activated, setActivated] = useState(shown)
@@ -345,6 +435,7 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
     {hasWorkspace && createPortal(<>
       <style>{sectionCss + leftFilesCss}</style>
       <LeftFiles
+        key={hostId ?? 'local'}
         {...session}
         root={root}
         titleControl={titleControl}
@@ -375,33 +466,22 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.slots.inject(CONFIG_SLOT, () => ctx.slots.register({
     name: CONFIG_SLOT, key: PACKAGE_NAME, locale: ID, inject: () => ({ views }),
   }, DefaultViewSettings)), `${ID}: default view`)
-  const connect = (sessionId: SessionId): SessionFiles => ({
-    list: async (path, signal) => {
-      const result = await ctx.remote.workspaceFiles.list(sessionId, path, signal)
-      if (!result.ok) throw result.error
-      return result.value.entries.filter((entry: WorkspaceDirectoryEntry) => !entry.name.startsWith('.'))
-    },
-    search: async (query, signal) => {
-      const result = await ctx.remote.workspaceFiles.search(sessionId, {
-        query, excludedPaths: EXCLUDED, includeHidden: false, respectGitignore: true,
-      }, signal)
-      if (!result.ok) throw result.error
-      return result.value.matches
-    },
-    open: path => {
-      if (ctx.sidebarRight.mounted.getSnapshot() !== sessionId) return false
-      // Address format from dsh-util-workspace-path at dsh-v0.2.2-rc.5, sessionFileAddress.
-      const address = `dsh-resource://file/session/${encodeURIComponent(sessionId)}/${path.split('/').map(encodeURIComponent).join('/')}`
-      if (ctx.sidebarRightTabs.candidates(address).length === 0) return false
-      ctx.sidebarRight.openResource(address)
-      return true
-    },
-  })
+  const observeHost = (sessionId: SessionId | undefined): ObservableSource<WorkingDirectoryHostSnapshot | null | undefined> => {
+    if (sessionId === undefined) return NO_HOST_SOURCE
+    const face = ctx.sessions?.binding?.(sessionId)?.session?.projections?.faceOf?.('workingDirectoryHost')
+    if (face === undefined || typeof face.subscribe !== 'function' || typeof face.getSnapshot !== 'function') {
+      return NO_HOST_SOURCE
+    }
+    return face
+  }
+  const connect = (sessionId: SessionId, root: string, hostId?: string): SessionFiles =>
+    createSessionFiles(ctx.remote, ctx.sidebarRight, ctx.sidebarRightTabs, sessionId, root, hostId)
   ctx.effect(() => ctx.slots.inject(SLOT, () => ctx.slots.register({
     name: SLOT, id: ID, order: 20, locale: ID,
     inject: () => ({
       hooks: { mountedSession: ctx.sidebarRight.mounted },
       views,
+      observeHost,
       connect,
       expand: () => ctx.layout.toggleSidebar(),
     }),

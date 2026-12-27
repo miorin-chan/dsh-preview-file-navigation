@@ -380,3 +380,78 @@ test('hides unbound workspace files section and uses a row-level recent empty no
     assert.equal('noSession' in dict, false, `${locale} should not retain unused noSession key`)
   }
 })
+
+test('connects workspaceFiles list, search, and file resource URLs with WorkspaceLocation and remote hostId', async () => {
+  const ctx = createTestContext({
+    activeLocale: 'en',
+    services: {
+      sidebarRight: { mounted: {} },
+      sessions: { binding: () => undefined },
+    },
+  })
+  const loaded = loadPlugin()
+  loaded.plugin.apply(ctx)
+  try {
+    const { createSessionFiles, fileAddressFor } = loaded.plugin as unknown as {
+      fileAddressFor: (sessionId: string, cwd: string | undefined, path: string, hostId?: string) => string
+      createSessionFiles: (
+        remote: { workspaceFiles: { list: Function; search: Function } },
+        sidebarRight: { mounted: { getSnapshot: () => string }; openResource: (addr: string) => void },
+        sidebarRightTabs: { candidates: (addr: string) => string[] },
+        sessionId: string,
+        root: string,
+        hostId?: string,
+      ) => {
+        list: (path: string, signal: AbortSignal) => Promise<unknown[]>
+        search: (query: string, signal: AbortSignal) => Promise<unknown[]>
+        open: (path: string) => boolean
+      }
+    }
+    assert.equal(
+      fileAddressFor('s1', '/local/repo', 'src/a.ts'),
+      'dsh-resource://file/session/s1//local/repo/src/a.ts',
+    )
+    assert.equal(
+      fileAddressFor('s1', '/remote/repo', 'src/a.ts', 'ssh-1'),
+      'dsh-resource://file/session/s1//remote/repo/src/a.ts?host=ssh-1',
+    )
+    const calls: unknown[] = []
+    const opened: string[] = []
+    const remote = {
+      workspaceFiles: {
+        list: async (sessionId: string, location: unknown) => {
+          calls.push(['list', sessionId, location])
+          return { ok: true, value: { entries: [{ name: '.hidden', type: 'file' }, { name: 'a.ts', type: 'file' }] } }
+        },
+        search: async (sessionId: string, location: unknown, req: unknown) => {
+          calls.push(['search', sessionId, location, req])
+          return { ok: true, value: { matches: [{ path: 'src/a.ts', type: 'file' }] } }
+        },
+      },
+    }
+    const sidebarRight = { mounted: { getSnapshot: () => 's1' }, openResource: (addr: string) => { opened.push(addr) } }
+    const sidebarRightTabs = { candidates: () => ['preview'] }
+    const localFiles = createSessionFiles(remote, sidebarRight, sidebarRightTabs, 's1', '/local/repo')
+    assert.deepEqual(await localFiles.list('/local/repo/src', new AbortController().signal), [{ name: 'a.ts', type: 'file' }])
+    assert.deepEqual(await localFiles.search('a.ts', new AbortController().signal), [{ path: 'src/a.ts', type: 'file' }])
+    assert.equal(localFiles.open('src/a.ts'), true)
+
+    const remoteFiles = createSessionFiles(remote, sidebarRight, sidebarRightTabs, 's1', '/remote/repo', 'ssh-1')
+    assert.deepEqual(await remoteFiles.list('/remote/repo/src', new AbortController().signal), [{ name: 'a.ts', type: 'file' }])
+    assert.deepEqual(await remoteFiles.search('a.ts', new AbortController().signal), [{ path: 'src/a.ts', type: 'file' }])
+    assert.equal(remoteFiles.open('src/a.ts'), true)
+
+    assert.deepEqual(calls, [
+      ['list', 's1', { path: '/local/repo/src' }],
+      ['search', 's1', { path: '/local/repo' }, { query: 'a.ts', excludedPaths: ['.git', '.hg', '.svn', '.pnpm-store', 'node_modules'], includeHidden: false, respectGitignore: true }],
+      ['list', 's1', { path: '/remote/repo/src', hostId: 'ssh-1' }],
+      ['search', 's1', { path: '/remote/repo', hostId: 'ssh-1' }, { query: 'a.ts', excludedPaths: ['.git', '.hg', '.svn', '.pnpm-store', 'node_modules'], includeHidden: false, respectGitignore: true }],
+    ])
+    assert.deepEqual(opened, [
+      'dsh-resource://file/session/s1//local/repo/src/a.ts',
+      'dsh-resource://file/session/s1//remote/repo/src/a.ts?host=ssh-1',
+    ])
+  } finally {
+    ctx.disposeSync()
+  }
+})
