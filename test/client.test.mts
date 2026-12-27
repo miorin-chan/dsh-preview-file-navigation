@@ -10,7 +10,7 @@ import {
 } from '@miorin/dsh-plugin-test-kit'
 import { leftFilesCss } from '../src/client/LeftFiles.css.ts'
 import { dictionaries } from '../src/client/locale.ts'
-import { scriptRuns } from '../src/client/script-runs.ts'
+import { scriptRuns } from '@miorin/dsh-client-micro-ui/script-runs'
 import { NEXT_VIEW } from '../src/client/section-motion.ts'
 import { ancestorActivities, buildRecentTreeRows } from '../lib/turn-files.js'
 

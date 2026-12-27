@@ -23,7 +23,7 @@ import type { LeftFilesProps } from './LeftFiles.js'
 import { leftFilesCss } from './LeftFiles.css.js'
 import { createFileViews, DefaultViewSettings, type FileViews, PACKAGE_NAME } from './default-view.js'
 import { dictionaries, type Key } from './locale.js'
-import { scriptRuns } from './script-runs.js'
+import { scriptRuns } from '@miorin/dsh-client-micro-ui/script-runs'
 import { NEXT_VIEW, SECTION_CLOSING, type SectionView, useSectionMotion } from './section-motion.js'
 
 const ID = 'dsh-preview-file-navigation'

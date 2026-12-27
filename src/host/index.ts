@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-session-projection'
+import { defineZodLikeSchema } from '@miorin/dsh-plugin-knobs-ui/host'
 import type { ZodType } from 'zod'
 import { TURN_FILES_PROJECTION_KEY, type FileActivity, type TurnFilesMap } from '../lib/turn-files.js'
 import { applyTurnFilesEvent, initTurnFiles, type PendingToolCall, type TurnFilesState } from '../lib/host-turn-files.js'
@@ -84,21 +85,8 @@ function parseTurnFilesState(value: unknown): TurnFilesState {
   return { cwd: value.cwd, turn: value.turn, files, pending }
 }
 
-function makeSchema<T>(parse: (value: unknown) => T): ZodType<T> {
-  return {
-    parse,
-    safeParse(value: unknown) {
-      try {
-        return { success: true as const, data: parse(value) }
-      } catch (error) {
-        return { success: false as const, error }
-      }
-    },
-  } as unknown as ZodType<T>
-}
-
-export const turnFilesMapSchema: ZodType<TurnFilesMap> = makeSchema(parseTurnFilesMap)
-export const turnFilesStateSchema: ZodType<TurnFilesState> = makeSchema(parseTurnFilesState)
+export const turnFilesMapSchema: ZodType<TurnFilesMap> = defineZodLikeSchema<TurnFilesMap, ZodType<TurnFilesMap>>(parseTurnFilesMap)
+export const turnFilesStateSchema: ZodType<TurnFilesState> = defineZodLikeSchema<TurnFilesState, ZodType<TurnFilesState>>(parseTurnFilesState)
 
 /** Register the host session projection when `sessionProjections` is mounted. */
 export function apply(ctx: Context): void {

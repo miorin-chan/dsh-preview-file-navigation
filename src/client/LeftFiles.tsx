@@ -9,7 +9,7 @@ import {
   ancestorActivities, buildRecentTreeRows, type FileActivity, type TurnFilesMap,
 } from '../lib/turn-files.js'
 import type { SectionView } from './section-motion.js'
-import { useTitleMarquee } from './useTitleMarquee.js'
+import { useTitleMarquee } from '@miorin/dsh-client-micro-ui/title-marquee'
 
 type EntryType = 'directory' | 'file' | 'other'
 type DirectoryEntry = { readonly name: string; readonly type: EntryType }
