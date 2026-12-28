@@ -9,6 +9,7 @@ import {
   ancestorActivities, buildRecentTreeRows, type FileActivity, type TurnFilesMap,
 } from '../lib/turn-files.js'
 import type { SectionView } from './section-motion.js'
+import { matchesMedia } from '@miorin/dsh-client-micro-ui/media'
 import { useTitleMarquee } from '@miorin/dsh-client-micro-ui/title-marquee'
 
 type EntryType = 'directory' | 'file' | 'other'
@@ -150,7 +151,7 @@ function FileRow({ row, root, shown, expanded, readOnly, activity, activityScope
     // A new title is already at the start. Reading scrollLeft here forces layout of the incoming chat.
     if (hasMounted.current) marquee.leave()
     hasMounted.current = true
-    if (shown && rowRef.current?.matches(':hover') && window.matchMedia('(any-hover: hover)').matches) {
+    if (shown && rowRef.current?.matches(':hover') && matchesMedia('(any-hover: hover)')) {
       marquee.enter()
     }
     return marquee.cancel

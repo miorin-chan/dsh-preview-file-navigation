@@ -1,4 +1,5 @@
 /** Height motion for transitioning the workspace files section across collapsed, recent, and all views. */
+import { prefersReducedMotion } from '@miorin/dsh-client-micro-ui/media'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 
 /** Matches the session list toggle of dsh-session-list-toggle and the native header search motion. */
@@ -87,7 +88,7 @@ export function useSectionMotion(section: HTMLElement, view: SectionView, wide: 
   return (nextView: SectionView) => {
     const list = listOf(section)
     const animate = list !== null && typeof section.animate === 'function'
-      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      && !prefersReducedMotion()
       && (nextView !== 'collapsed' || CSS.supports('interactivity: inert'))
     // Measure before stopping so a toggle mid-motion starts from the painted sizes.
     pending.current = animate ? { next: nextView, sizes: measure(section, list) } : null

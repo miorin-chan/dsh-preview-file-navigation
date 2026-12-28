@@ -1,36 +1,31 @@
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { IconPanelLeftOutlineMedium, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
+import { createPreferenceField, enumPreferenceCodec, resolveLocalStorage } from '@miorin/dsh-client-preferences'
 import { KnobRow, KnobsPanel } from '@miorin/dsh-plugin-knobs-ui'
 import { useId, useState, useSyncExternalStore } from 'react'
 import type { Key } from './locale.js'
-import { NEXT_VIEW, type SectionView } from './section-motion.js'
+import type { SectionView } from './section-motion.js'
 
 export const PACKAGE_NAME = '@miorin/dsh-preview-file-navigation'
 const STORAGE_KEY = 'dsh.preview-file-navigation.default-view.v1'
-
-function isView(value: unknown): value is SectionView {
-  return typeof value === 'string' && Object.hasOwn(NEXT_VIEW, value)
-}
-
-function readDefaultView(): SectionView {
-  try {
-    const value = window.localStorage.getItem(STORAGE_KEY)
-    if (isView(value)) return value
-  } catch { /* Storage may be unavailable in this browser. */ }
-  return 'recent'
-}
+const viewCodec = enumPreferenceCodec(['recent', 'all', 'collapsed'] as const, 'recent')
 
 /** Both slots can remount. Only a new page starts its current view from the saved preference. */
 export function createFileViews() {
-  let saved = readDefaultView()
-  let current = saved
+  const savedField = createPreferenceField({
+    key: STORAGE_KEY,
+    codec: viewCodec,
+    onWriteFailure: 'keep',
+  })
+  let current = savedField.getSnapshot()
   const listeners = new Set<() => void>()
   function notify() {
     for (const listener of listeners) listener()
   }
+  const unwatch = savedField.subscribe(notify)
   return {
     currentView: () => current,
-    defaultView: () => saved,
+    defaultView: () => savedField.getSnapshot(),
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
@@ -40,16 +35,22 @@ export function createFileViews() {
       notify()
     },
     saveDefaultView(next: SectionView): boolean {
-      if (!isView(next)) return false
+      if (!viewCodec.validate?.(next)) return false
+      const storage = resolveLocalStorage()
+      if (!storage) return false
       try {
-        window.localStorage.setItem(STORAGE_KEY, next)
-        if (window.localStorage.getItem(STORAGE_KEY) !== next) return false
+        storage.setItem(STORAGE_KEY, next)
+        if (storage.getItem(STORAGE_KEY) !== next) return false
       } catch {
         return false
       }
-      saved = next
-      notify()
-      return true
+      savedField.sync()
+      return savedField.getSnapshot() === next
+    },
+    dispose() {
+      unwatch()
+      savedField.dispose()
+      listeners.clear()
     },
   }
 }

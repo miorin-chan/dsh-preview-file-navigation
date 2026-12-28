@@ -1,5 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal } from '@miorin/dsh-client-micro-ui/portal'
 import { Button, IconFolderCloseRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
@@ -469,6 +469,7 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(ID, dictionaries), `${ID}: dictionaries`)
   const views = createFileViews()
+  ctx.effect(() => () => views.dispose(), `${ID}: default view storage`)
   ctx.effect(() => ctx.slots.inject(CONFIG_SLOT, () => ctx.slots.register({
     name: CONFIG_SLOT, key: PACKAGE_NAME, locale: ID, inject: () => ({ views }),
   }, DefaultViewSettings)), `${ID}: default view`)
