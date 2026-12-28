@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
+import { cloneElement } from 'react'
 import {
   assertEightLocaleParity,
   createMemoryStorage,
@@ -339,7 +340,7 @@ test('builds pruned recent tree and bubbles ancestor directory activities', () =
   )
 })
 
-test('new file titles skip scroll reads and reused titles reset on a workspace switch', t => {
+function setupSidebar(t: TestContext) {
   const env = installDomEnvironment({ fromUrl: import.meta.url })
   const loaded = loadClientBundle(clientUrl, {
     expectedId: manifest.name,
@@ -348,43 +349,76 @@ test('new file titles skip scroll reads and reused titles reset on a workspace s
   const mounted = createObservableSource('one')
   const { ctx, sidebar, dispose } = apply(loaded.plugin, mounted)
   const roots = loaded.createRootManager()
-  try {
-    const scrollLeft = t.mock.getter(env.window.Element.prototype, 'scrollLeft')
-    const projection = { values: { 'dshPreviewFileNavigation.turnFiles': { 'src/a.ts': 'read' } } }
-    const sessions = {
-      byId: { one: { cwd: '/one' }, two: { cwd: '/two' } },
-      projectionsBySession: { one: projection, two: projection },
-    }
-    roots.mountSlot(sidebar, {
-      locale: ctx.locale,
-      ownerProps: {
-        wide: true,
-        useWorkspaces: (select: (state: { items: [] }) => unknown) => select({ items: [] }),
-        useSessions: (select: (state: typeof sessions) => unknown) => select(sessions),
-      },
-    })
-    const titles = Array.from(env.document.querySelectorAll<HTMLSpanElement>('.dsh-left-files__name'))
-    assert.deepEqual(titles.map(title => title.textContent), ['src', 'a.ts'])
-    const reads = scrollLeft.mock.calls.filter(call => titles.some(title => call.this === title))
-    assert.equal(reads.length, 0)
-
-    titles[0].scrollLeft = 12
-    titles[1].scrollLeft = 20
-    titles[1].dataset.scrolled = ''
-    titles[1].dataset.clipped = ''
-    roots.act(() => mounted.set('two'))
-    for (const title of titles) {
-      assert.ok(title.isConnected)
-      assert.equal(title.scrollLeft, 0)
-      assert.equal(title.dataset.scrolled, undefined)
-      assert.equal(title.dataset.clipped, undefined)
-    }
-  } finally {
+  t.after(() => {
     roots.unmountAll()
     dispose()
     ctx.assertClean()
     env.restore()
+  })
+  const projection = { values: { 'dshPreviewFileNavigation.turnFiles': { 'src/a.ts': 'read' } } }
+  const sessions = {
+    byId: { one: { cwd: '/one' }, two: { cwd: '/two' } },
+    projectionsBySession: { one: projection, two: projection },
   }
+  const ownerProps = {
+    wide: true,
+    useWorkspaces: (select: (state: { items: [] }) => unknown) => select({ items: [] }),
+    useSessions: (select: (state: typeof sessions) => unknown) => select(sessions),
+  }
+  const slot = loaded.createSlotElement(sidebar, { locale: ctx.locale, ownerProps })
+  const { views } = sidebar.options.inject!() as { views: { setView(view: 'recent' | 'collapsed'): void } }
+  return { env, roots, mounted, ownerProps, slot, views }
+}
+
+test('new file titles skip scroll reads and reused titles reset on a workspace switch', t => {
+  const { env, roots, mounted, slot } = setupSidebar(t)
+  const scrollLeft = t.mock.getter(env.window.Element.prototype, 'scrollLeft')
+  roots.mount(slot)
+  const titles = Array.from(env.document.querySelectorAll<HTMLSpanElement>('.dsh-left-files__name'))
+  assert.deepEqual(titles.map(title => title.textContent), ['src', 'a.ts'])
+  const reads = scrollLeft.mock.calls.filter(call => titles.some(title => call.this === title))
+  assert.equal(reads.length, 0)
+
+  titles[0].scrollLeft = 12
+  titles[1].scrollLeft = 20
+  titles[1].dataset.scrolled = ''
+  titles[1].dataset.clipped = ''
+  roots.act(() => mounted.set('two'))
+  for (const title of titles) {
+    assert.ok(title.isConnected)
+    assert.equal(title.scrollLeft, 0)
+    assert.equal(title.dataset.scrolled, undefined)
+    assert.equal(title.dataset.clipped, undefined)
+  }
+})
+
+test('reopening restores the file offset only after the section has a bounded viewport', async t => {
+  const { env, roots, slot, views } = setupSidebar(t)
+  roots.mount(slot)
+  const scroller = env.document.querySelector<HTMLElement>('.dsh-left-files__scroll')!
+  scroller.scrollTop = 440
+  roots.act(() => { scroller.dispatchEvent(new env.window.Event('scroll')) })
+  roots.act(() => views.setView('collapsed'))
+  const writes: number[] = []
+  Object.defineProperty(scroller, 'scrollTop', {
+    set(top: number) {
+      if (scroller.isConnected && scroller.closest('.left-workspace-files[data-open]')) writes.push(top)
+    },
+  })
+  roots.act(() => views.setView('recent'))
+  await Promise.resolve()
+  assert.deepEqual(writes, [440])
+})
+
+test('moving a focused file trigger between rail and header preserves keyboard focus', t => {
+  const { env, roots, ownerProps, slot } = setupSidebar(t)
+  ownerProps.wide = false
+  const root = roots.mount(slot)
+  const trigger = () => env.document.querySelector<HTMLButtonElement>('.left-workspace-files__trigger')!
+  trigger().focus()
+  ownerProps.wide = true
+  root.rerender(cloneElement(slot))
+  assert.ok(env.document.activeElement === trigger())
 })
 
 test('hover-capable file rows drop the ellipsis so the marquee can reveal the suffix', () => {
@@ -401,7 +435,25 @@ test('marks alphabetic runs of workspace titles for size and weight balancing, l
   ])
 })
 
-test('hides unbound workspace files section and uses a row-level recent empty note across all locales', async () => {
+test('an unbound session removes the section and clears any pending trigger focus', t => {
+  const { env, roots, mounted, slot } = setupSidebar(t)
+  roots.mount(slot)
+  const section = () => env.document.querySelector('.left-workspace-files')
+  const trigger = section()?.querySelector<HTMLButtonElement>('.left-workspace-files__trigger')
+  assert.ok(trigger)
+  trigger.focus()
+  roots.act(() => mounted.set('unbound'))
+  assert.ok(!section())
+
+  const outside = env.document.createElement('button')
+  env.document.body.append(outside)
+  outside.focus()
+  roots.act(() => mounted.set('two'))
+  assert.ok(section())
+  assert.ok(env.document.activeElement === outside)
+})
+
+test('uses a row-level recent empty note across all locales', async () => {
   const emptyRule = leftFilesCss.match(/\.dsh-left-files__empty \{([^}]+)\}/)?.[1] ?? ''
   assert.match(emptyRule, /block-size:\s*28px;/)
   assert.match(emptyRule, /padding-inline:\s*calc\(var\(--dsh-sidebar-row-padding,\s*12px\) \+ 16px \+ var\(--dsh-sidebar-label-gap,\s*6px\) - 6px\) 6px;/)
@@ -414,12 +466,6 @@ test('hides unbound workspace files section and uses a row-level recent empty no
   assert.match(leftFilesSource, /<div className="dsh-left-files__empty" data-left-files-empty="recent" role="status">\s*\{t\('recentEmpty'\)\}\s*<\/div>/)
   assert.doesNotMatch(leftFilesSource, /IconFolderOpenOutlineRegular/)
   assert.doesNotMatch(leftFilesSource, /renderNotice\('recentEmpty'/)
-
-  const indexSource = await readFile(new URL('../src/client/index.tsx', import.meta.url), 'utf8')
-  assert.match(indexSource, /const hasWorkspace = root !== undefined && session !== undefined/)
-  assert.match(indexSource, /if \(!hasWorkspace\) return/)
-  assert.match(indexSource, /\{hasWorkspace && createPortal\(/)
-  assert.doesNotMatch(indexSource, /data-left-files-empty="no-session"/)
 
   const locales = Object.entries(dictionaries)
   assert.equal(locales.length, 8)

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, IconFolderCloseRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context } from '@deepseek-ai/cordis'
@@ -303,6 +303,11 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
   const anchor = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const restoreTriggerFocus = useRef(false)
+  // The rail and header use different buttons. Capture focus before React removes the old button.
+  const bindTrigger = useCallback((button: HTMLButtonElement | null) => {
+    if (button === null) restoreTriggerFocus.current = trigger.current !== null && document.activeElement === trigger.current
+    trigger.current = button
+  }, [])
   const [container] = useState(() => {
     const section = document.createElement('section')
     section.className = 'left-workspace-files'
@@ -338,7 +343,10 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
   const [activated, setActivated] = useState(shown)
   const [searching, setSearching] = useState(false)
   useLayoutEffect(() => {
-    if (!hasWorkspace) return
+    if (!hasWorkspace) {
+      restoreTriggerFocus.current = false
+      return
+    }
     const footer = anchor.current
     if (footer === null) return
     container.toggleAttribute('data-rail', !wide)
@@ -365,8 +373,6 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
     }
     container.addEventListener('wheel', keepFileWheel, { passive: true })
     return () => {
-      // Moving the section between the footer and session list drops focus.
-      restoreTriggerFocus.current = trigger.current !== null && document.activeElement === trigger.current
       container.removeEventListener('wheel', keepFileWheel)
       container.remove()
     }
@@ -385,7 +391,7 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
   const nextLabel = t(NEXT_LABEL[view])
   const triggerLabel = title === filesLabel ? nextLabel : `${title} · ${nextLabel}`
   const triggerProps = {
-    ref: trigger,
+    ref: bindTrigger,
     className: 'left-workspace-files__trigger',
     'data-view': view,
     'aria-label': triggerLabel,

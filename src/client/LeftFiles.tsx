@@ -391,8 +391,17 @@ export function LeftFiles({
     }
     const previous = displayed.current
     if (previous?.root !== root || previous.query !== query || previous.view !== view) {
-      displayed.current = { root, query, view }
-      scroller.scrollTop = scrollOffsets.current.get(root)?.[view] ?? 0
+      const next = { root, query, view }
+      displayed.current = next
+      const offset = scrollOffsets.current.get(root)?.[view] ?? 0
+      if (previous === null) {
+        // The parent attaches and sizes the section later in this commit. Earlier writes clamp to zero.
+        queueMicrotask(() => {
+          if (displayed.current === next && scrollerRef.current === scroller) scroller.scrollTop = offset
+        })
+      } else {
+        scroller.scrollTop = offset
+      }
       if (previous && previous.root !== root) {
         pendingFocus.current = null
         if (focusWithin.current && rowFocused.current && (tabPath === undefined || !focusRow(tabPath, false))) {
