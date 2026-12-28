@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   assertEightLocaleParity,
   createMemoryStorage,
+  createObservableSource,
   createTestContext,
   installDomEnvironment,
   loadClientBundle,
@@ -33,10 +34,10 @@ function withWindow(browser: unknown, fn: () => void) {
   }
 }
 
-function apply(plugin: { apply(ctx: unknown): void }) {
+function apply(plugin: { apply(ctx: unknown): void }, mounted = createObservableSource('one')) {
   const ctx = createTestContext({
     activeLocale: 'zh',
-    services: { sidebarRight: { mounted: {} } },
+    services: { sidebarRight: { mounted } },
   })
   plugin.apply(ctx)
   return {
@@ -336,6 +337,54 @@ test('builds pruned recent tree and bubbles ancestor directory activities', () =
       '0:file:README.md',
     ],
   )
+})
+
+test('new file titles skip scroll reads and reused titles reset on a workspace switch', t => {
+  const env = installDomEnvironment({ fromUrl: import.meta.url })
+  const loaded = loadClientBundle(clientUrl, {
+    expectedId: manifest.name,
+    primitiveOverrides: { classifyFileType: () => 'file', FileTypeIcon: () => null },
+  })
+  const mounted = createObservableSource('one')
+  const { ctx, sidebar, dispose } = apply(loaded.plugin, mounted)
+  const roots = loaded.createRootManager()
+  try {
+    const scrollLeft = t.mock.getter(env.window.Element.prototype, 'scrollLeft')
+    const projection = { values: { 'dshPreviewFileNavigation.turnFiles': { 'src/a.ts': 'read' } } }
+    const sessions = {
+      byId: { one: { cwd: '/one' }, two: { cwd: '/two' } },
+      projectionsBySession: { one: projection, two: projection },
+    }
+    roots.mountSlot(sidebar, {
+      locale: ctx.locale,
+      ownerProps: {
+        wide: true,
+        useWorkspaces: (select: (state: { items: [] }) => unknown) => select({ items: [] }),
+        useSessions: (select: (state: typeof sessions) => unknown) => select(sessions),
+      },
+    })
+    const titles = Array.from(env.document.querySelectorAll<HTMLSpanElement>('.dsh-left-files__name'))
+    assert.deepEqual(titles.map(title => title.textContent), ['src', 'a.ts'])
+    const reads = scrollLeft.mock.calls.filter(call => titles.some(title => call.this === title))
+    assert.equal(reads.length, 0)
+
+    titles[0].scrollLeft = 12
+    titles[1].scrollLeft = 20
+    titles[1].dataset.scrolled = ''
+    titles[1].dataset.clipped = ''
+    roots.act(() => mounted.set('two'))
+    for (const title of titles) {
+      assert.ok(title.isConnected)
+      assert.equal(title.scrollLeft, 0)
+      assert.equal(title.dataset.scrolled, undefined)
+      assert.equal(title.dataset.clipped, undefined)
+    }
+  } finally {
+    roots.unmountAll()
+    dispose()
+    ctx.assertClean()
+    env.restore()
+  }
 })
 
 test('hover-capable file rows drop the ellipsis so the marquee can reveal the suffix', () => {

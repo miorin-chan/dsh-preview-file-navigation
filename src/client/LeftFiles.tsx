@@ -145,12 +145,14 @@ function FileRow({ row, root, shown, expanded, readOnly, activity, activityScope
   const rowRef = useRef<HTMLButtonElement>(null)
   const nameRef = useRef<HTMLSpanElement>(null)
   const marquee = useTitleMarquee(nameRef)
+  const hasMounted = useRef(false)
   useLayoutEffect(() => {
-    marquee.leave()
+    // A new title is already at the start. Reading scrollLeft here forces layout of the incoming chat.
+    if (hasMounted.current) marquee.leave()
+    hasMounted.current = true
     if (shown && rowRef.current?.matches(':hover') && window.matchMedia('(any-hover: hover)').matches) {
       marquee.enter()
     }
-    // Reset reused titles above. Unmounting a row only cancels the pending frame.
     return marquee.cancel
   }, [root, shown, marquee])
 
