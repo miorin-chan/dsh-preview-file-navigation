@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 — 2026-12-28
+
+- Browse, search and preview files on the session’s remote execution host.
+- Restore the file list’s scroll position and keyboard focus when reopening the sidebar.
+
 ## 0.1.7 — 2026-12-26
 
 - Support the DSH 0.4.0 release line (workspace client types and colon remote service key).
