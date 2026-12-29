@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.9 — 2026-12-29
+
+- Add full-window showcase scene for organization profile.
+- Adopt shared preferences, media, and portal primitives.
+- Drop per-repo corner-shape test covered by check-client.
+
 ## 0.1.8 — 2026-12-28
 
 - Browse, search and preview files on the session’s remote execution host.
