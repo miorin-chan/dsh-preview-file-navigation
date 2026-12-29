@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { byLabel, bySel, chatNode, click, composer, fixtureText, pointerAway, startDemoConversation, workspaceName, type Page, type Pilot, type SceneContext, type ShotLocale } from '@miorin/dsh-plugin-shots'
+import { byLabel, bySel, chatNode, click, composer, fixtureText, pointerAway, sendMessage, setWindowViewport, startDemoConversation, windowTarget, workspaceName, type Page, type Pilot, type SceneContext, type ShotLocale } from '@miorin/dsh-plugin-shots'
 
 const files = (locale: ShotLocale) => locale === 'zh' ? {
   'design/release-colors.css': ':root {\n  --accent: #2f6d68;\n  --surface: #f3f7f5;\n}\n',
@@ -80,8 +80,37 @@ async function sendMultilineTurn(page: Page, lines: readonly string[], locale: S
   )
 }
 
+const windowPrompt = (locale: ShotLocale) => locale === 'zh'
+  ? '请核对工作区文档并更新发布前检查清单。'
+  : 'Review the workspace docs and update the pre-release checklist.'
+
+const windowReply = (locale: ShotLocale) => locale === 'zh'
+  ? '已核对工作区文档，并在发布前检查清单中补上截图核对项。'
+  : 'Reviewed the workspace docs and added the screenshot check to the pre-release checklist.'
+
 const pilot: Pilot = {
   locales: ['zh', 'en'],
+  model: ({ locale, pick }) => ({
+    modelName: 'DeepSeek',
+    turns: [{
+      match: windowPrompt(locale),
+      toolCalls: [
+        { name: 'read', arguments: '{"file_path":"design/release-colors.css"}' },
+        { name: 'read', arguments: '{"file_path":"docs/contributing.md"}' },
+        { name: 'read', arguments: '{"file_path":"docs/release-checklist.md"}' },
+        {
+          name: 'edit',
+          arguments: JSON.stringify({
+            file_path: 'docs/release-checklist.md',
+            old_string: pick('- 复查变更说明', '- Review the change notes'),
+            new_string: pick('- 复查变更说明与截图', '- Review the change notes and screenshots'),
+          }),
+        },
+        { name: 'read', arguments: '{"file_path":"README.md"}' },
+      ],
+      reply: windowReply(locale),
+    }],
+  }),
   async seed({ workspace }, context) {
     for (const [path, content] of Object.entries(files(context.locale))) {
       const absolute = join(workspace, path)
@@ -165,6 +194,52 @@ const pilot: Pilot = {
           return { workspace, count, view: button.dataset.view, rows }
         })()`)
         return { finder: section, frame: [searchHeader, bySel('.left-workspace-files [role="tree"]')], padding: 8, witness }
+      },
+    },
+    {
+      id: 'window',
+      explicit: true,
+      async capture(page, context) {
+        await setWindowViewport(page)
+        await closeSearchIfOpen(page)
+        const reply = windowReply(context.locale)
+        if (!(await page.eval(`Boolean(${chatNode(reply)})`))) {
+          await sendMessage(page, windowPrompt(context.locale), context.locale)
+          await page.waitFor(`Boolean(${chatNode(reply)})`, 30_000)
+        }
+        for (let step = 0; step < 3; step += 1) {
+          if (await page.eval(`(${trigger})?.dataset.view === 'recent'`)) break
+          assert.equal(typeof await page.click(trigger), 'object', 'Could not switch Workspace Files to recent view')
+        }
+        await page.waitFor(`Boolean(${result})`)
+        assert.equal(typeof await page.click(result), 'object', 'Could not open the Markdown preview')
+        await pointerAway(page)
+        await page.eval('document.activeElement?.blur?.()')
+        const witness = await page.waitFor(`(() => {
+          const browser = ${section}
+          const button = ${trigger}
+          const tree = browser?.querySelector('[role="tree"]')
+          const count = button?.querySelector('.left-workspace-files__count')?.innerText.trim()
+          const previewHeading = [...document.querySelectorAll('h1')].find(el => el.innerText === ${JSON.stringify(checklistHeading(context.locale))})
+          if (!browser || !tree || button?.dataset.view !== 'recent' || count !== '4' || !previewHeading) return false
+          const rows = [...tree.querySelectorAll('.dsh-left-files__row')].map(el => ({
+            path: el.dataset.path,
+            type: el.dataset.type,
+            readOnly: el.hasAttribute('data-read-only'),
+            activity: el.querySelector('.dsh-left-files__activity')?.dataset.activity ?? null,
+          }))
+          const expected = [
+            { path: 'design', type: 'directory', readOnly: true, activity: null },
+            { path: 'design/release-colors.css', type: 'file', readOnly: true, activity: 'read' },
+            { path: 'docs', type: 'directory', readOnly: false, activity: null },
+            { path: 'docs/contributing.md', type: 'file', readOnly: true, activity: 'read' },
+            { path: 'docs/release-checklist.md', type: 'file', readOnly: false, activity: 'both' },
+            { path: 'README.md', type: 'file', readOnly: true, activity: 'read' },
+          ]
+          if (JSON.stringify(rows) !== JSON.stringify(expected)) return false
+          return { count, view: button.dataset.view, rows, previewHeading: previewHeading.innerText }
+        })()`, 30_000)
+        return windowTarget(witness)
       },
     },
   ],
