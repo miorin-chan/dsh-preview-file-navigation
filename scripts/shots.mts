@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { byLabel, bySel, chatNode, click, composer, fixtureText, pointerAway, sendMessage, setWindowViewport, startDemoConversation, windowTarget, workspaceName, type Page, type Pilot, type SceneContext, type ShotLocale } from '@miorin/dsh-plugin-shots'
 
@@ -111,7 +111,13 @@ const pilot: Pilot = {
       reply: windowReply(locale),
     }],
   }),
-  async seed({ workspace }, context) {
+  async seed({ home, workspace }, context) {
+    // The mock calls read and edit directly. DSH 0.4.1 defaults to run_code only.
+    await appendFile(join(home, 'profiles/web/cordis.patch.yml'), `- id: agent-preset-registry
+  config:
+    default: standard
+    legacyEnabled: true
+`)
     for (const [path, content] of Object.entries(files(context.locale))) {
       const absolute = join(workspace, path)
       await mkdir(dirname(absolute), { recursive: true })
