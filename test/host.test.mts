@@ -130,6 +130,58 @@ test('tracks read, write, edit, apply_patch, and str_replace_editor for current 
   assert.equal(turn2.files, EMPTY_TURN_FILES)
 })
 
+test('PTC settlements merge with native file activity and keep unrelated pending calls', () => {
+  const start = applyTurnFilesEvent(initTurnFiles({ cwd: '/workspace' }), turnStart(1))
+  const native = applyTurnFilesEvent(start, toolCall('native', 'edit', { file_path: 'src/a.ts' }))
+  const nested = {
+    rootCallId: 'code', parentCallId: 'code', subCallId: 'code:ptc:1',
+    name: 'read', arguments: { file_path: 'alias.ts' },
+  }
+  assert.equal(applyTurnFilesEvent(native, { type: 'tool/ptc-dispatch-start', data: nested }), native)
+  const read = {
+    type: 'tool/ptc-dispatch',
+    data: { ...nested, content: [], isError: false, meta: { path: '/workspace/src/a.ts' } },
+  }
+  const afterRead = applyTurnFilesEvent(native, read)
+  assert.deepEqual(afterRead.files, { 'src/a.ts': 'read' })
+  assert.equal(afterRead.pending, native.pending)
+  assert.equal(applyTurnFilesEvent(afterRead, read), afterRead)
+  const patched = applyTurnFilesEvent(afterRead, {
+    type: 'tool/ptc-dispatch',
+    data: {
+      ...nested, subCallId: 'code:ptc:2', name: 'apply_patch', content: [], isError: false,
+      arguments: { input: '*** Begin Patch\n*** Add File: docs/new.md\n+hello\n*** End Patch' },
+    },
+  })
+  const done = applyTurnFilesEvent(patched, toolResult('native'))
+  assert.deepEqual(done.files, { 'src/a.ts': 'both', 'docs/new.md': 'write' })
+  assert.deepEqual(done.pending, {})
+  assert.equal(applyTurnFilesEvent(done, turnStart(2)).files, EMPTY_TURN_FILES)
+})
+
+test('PTC ignores failed calls, invalid arguments, directory views and out-of-workspace files', () => {
+  const state = applyTurnFilesEvent(initTurnFiles({ cwd: '/workspace' }), turnStart(1))
+  for (const overrides of [
+    { isError: true },
+    { arguments: null },
+    { arguments: '{"file_path":"invalid.ts"}' },
+    { name: 'other' },
+    { meta: { path: '/elsewhere/file.md' } },
+    {
+      name: 'str_replace_editor', arguments: { command: 'view', path: 'docs' },
+      content: [{ type: 'text', text: "Here's the files and directories up to 2 levels deep in /workspace/docs" }],
+    },
+  ]) {
+    assert.equal(applyTurnFilesEvent(state, {
+      type: 'tool/ptc-dispatch',
+      data: {
+        rootCallId: 'code', parentCallId: 'code', subCallId: 'code:ptc:1',
+        name: 'read', arguments: { file_path: 'file.md' }, content: [], isError: false, ...overrides,
+      },
+    }), state)
+  }
+})
+
 test('ignores failed tools, outside paths, malformed args, and preserves reference identity', () => {
   let state = initTurnFiles({ cwd: '/workspace' })
   const idleAfterTurn1 = applyTurnFilesEvent(state, turnStart(1))
@@ -246,6 +298,7 @@ test('built host plugin registers summary-excluded projection with valid schemas
   assert.equal(registered.length, 1)
   const def = registered[0]
   assert.equal(def.key, TURN_FILES_PROJECTION_KEY)
+  assert.equal(def.stateVersion, 2, 'discard checkpoints that did not track PTC file operations')
   assert.equal(def.wire.summary, false)
 
   let state = def.init({ cwd: '/workspace' }, 0)

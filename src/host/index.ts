@@ -98,7 +98,7 @@ export function apply(ctx: Context): void {
       void Promise.resolve(scoped.sessionProjections.register({
         key: TURN_FILES_PROJECTION_KEY,
         stateSchema: turnFilesStateSchema,
-        stateVersion: 1,
+        stateVersion: 2,
         init: header => initTurnFiles(header),
         apply: applyTurnFilesEvent,
         wire: {

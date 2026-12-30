@@ -1,5 +1,6 @@
 import { posix, win32 } from 'node:path'
 import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-tool-registry-ptc/types'
 import { EMPTY_TURN_FILES, mergeActivity, type TurnFilesMap } from './turn-files.js'
 
 /** File-accessing tool invocation tracked between `tool/call` and `tool/result`. */
@@ -82,6 +83,10 @@ export function parseToolCall(name: string, rawArgs: string): PendingToolCall | 
   } catch {
     return undefined
   }
+  return fileOperation(name, args)
+}
+
+function fileOperation(name: string, args: unknown): PendingToolCall | undefined {
   if (!isRecord(args)) return undefined
 
   if (name === 'read' || name === 'read_image') {
@@ -137,6 +142,21 @@ function extractResultPaths(pendingCall: PendingToolCall, meta: unknown): readon
   return pendingCall.paths
 }
 
+function recordFiles(files: TurnFilesMap, cwd: string, call: PendingToolCall, content: unknown, meta: unknown): TurnFilesMap {
+  if (call.tool === 'str_replace_editor' && call.action === 'read' && isStrReplaceDirectoryView(content)) return files
+  let next: Record<string, 'read' | 'write' | 'both'> | undefined
+  for (const candidate of extractResultPaths(call, meta)) {
+    const relative = normalizeWorkspaceRelativePath(candidate, cwd)
+    if (relative === undefined) continue
+    const current = (next ?? files)[relative]
+    const merged = mergeActivity(current, call.action)
+    if (merged === current) continue
+    next ??= { ...files }
+    next[relative] = merged
+  }
+  return next ?? files
+}
+
 function removePending(
   pending: Readonly<Record<string, PendingToolCall>>,
   callId: string,
@@ -183,37 +203,22 @@ export function applyTurnFilesEvent(state: TurnFilesState, event: SessionEvent):
     }
   }
 
+  if (event.type === 'tool/ptc-dispatch') {
+    // The settled subcall carries normalized arguments and its own outcome, even if run_code later fails.
+    const { name, arguments: args, isError, content, meta } = event.data
+    if (isError !== false) return state
+    const call = fileOperation(name, args)
+    if (call === undefined) return state
+    const files = recordFiles(state.files, state.cwd, call, content, meta)
+    return files === state.files ? state : { ...state, files }
+  }
+
   if (event.type === 'tool/result') {
-    const callId = event.data.message.toolCallId
-    const pendingCall = state.pending[callId]
-    if (pendingCall === undefined) return state
-    const nextPending = removePending(state.pending, callId)
-
-    if (event.data.message.isError === true) {
-      return { ...state, pending: nextPending }
-    }
-    if (
-      pendingCall.tool === 'str_replace_editor'
-      && pendingCall.action === 'read'
-      && isStrReplaceDirectoryView(event.data.message.content)
-    ) {
-      return { ...state, pending: nextPending }
-    }
-
-    let nextFiles: Record<string, 'read' | 'write' | 'both'> | undefined
-    for (const candidate of extractResultPaths(pendingCall, event.data.meta)) {
-      const relative = normalizeWorkspaceRelativePath(candidate, state.cwd)
-      if (relative === undefined) continue
-      const current = (nextFiles ?? state.files)[relative]
-      const merged = mergeActivity(current, pendingCall.action)
-      if (merged === current) continue
-      nextFiles ??= { ...state.files }
-      nextFiles[relative] = merged
-    }
-
-    return nextFiles === undefined
-      ? { ...state, pending: nextPending }
-      : { ...state, files: nextFiles, pending: nextPending }
+    const { message, meta } = event.data
+    const call = state.pending[message.toolCallId]
+    if (call === undefined) return state
+    const files = message.isError ? state.files : recordFiles(state.files, state.cwd, call, message.content, meta)
+    return { ...state, files, pending: removePending(state.pending, message.toolCallId) }
   }
 
   return state

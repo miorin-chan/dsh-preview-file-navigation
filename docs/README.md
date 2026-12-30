@@ -7,8 +7,12 @@
 ## 实现与兼容性
 
 [宿主入口](../src/host/index.ts) 通过 `sessionProjections` 注册了 `dshPreviewFileNavigation.turnFiles`
-会话投影单元（`summary: false`），纯同步折叠 `turn/start`、`tool/call` 与成功的 `tool/result` 事件，
-记录当前轮次内 `read`、`read_image`、`write`、`edit`、`apply_patch` 与 `str_replace_editor` 触及的工作区相对路径。
+会话投影单元（`summary: false`），在 `turn/start` 时清空上一轮记录。
+原生工具按调用编号配对 `tool/call` 和 `tool/result`。
+默认 PTC 模式下，`run_code` 内各次工具调用的参数和结果都在 `tool/ptc-dispatch` 事件中。
+投影按每次调用的成功结果记录 `read`、`read_image`、`write`、`edit`、
+`apply_patch` 与 `str_replace_editor` 触及的工作区相对路径。
+投影缓存版本升为 2，重新打开旧会话时从日志补齐本轮的 PTC 读写记录。
 [客户端入口](../src/client/index.tsx) 通过 `sidebar.footer.action` 注册组件，
 在侧栏展开时将文件入口渲染到会话列表下方，并直接从标准会话列表快照的 `projectionsBySession` 订阅当前轮次文件表。
 工作区文件服务提供目录列表和路径搜索。选择文件后，右侧边栏通过资源地址打开内置预览。
