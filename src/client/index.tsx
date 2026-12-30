@@ -47,7 +47,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote:workspaceFiles']
+export const inject = [
+  'slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote:workspaceFiles',
+] satisfies (keyof Context | 'remote:workspaceFiles')[]
+
+type PluginContext = Pick<Context, Extract<(typeof inject)[number], keyof Context> | 'effect'>
 
 interface WorkingDirectoryHostSnapshot {
   readonly id?: string
@@ -466,7 +470,7 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
   </>
 }
 
-export function apply(ctx: Context): void {
+export function apply(ctx: PluginContext): void {
   ctx.effect(() => ctx.locale.register(ID, dictionaries), `${ID}: dictionaries`)
   const views = createFileViews()
   ctx.effect(() => () => views.dispose(), `${ID}: default view storage`)

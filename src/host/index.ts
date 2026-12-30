@@ -89,9 +89,10 @@ export const turnFilesMapSchema: ZodType<TurnFilesMap> = defineZodLikeSchema<Tur
 export const turnFilesStateSchema: ZodType<TurnFilesState> = defineZodLikeSchema<TurnFilesState, ZodType<TurnFilesState>>(parseTurnFilesState)
 
 /** Register the host session projection when `sessionProjections` is mounted. */
-export function apply(ctx: Context): void {
+export function apply(ctx: Pick<Context, 'inject'>): void {
   if (typeof ctx.inject !== 'function') return
-  ctx.inject(['sessionProjections'], (scoped) => {
+  const services = ['sessionProjections'] satisfies (keyof Context)[]
+  ctx.inject(services, (scoped: Pick<Context, (typeof services)[number] | 'effect' | 'logger'>) => {
     const start = () => {
       let disposed = false
       let handle: { dispose?: () => void | Promise<void> } | undefined
