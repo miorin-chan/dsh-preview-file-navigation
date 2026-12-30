@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.10 — 2026-12-30
+
+- Include successful PTC file operations in the current turn and rebuild cached file history.
+
 ## 0.1.9 — 2026-12-29
 
 - Add full-window showcase scene for organization profile.
