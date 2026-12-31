@@ -11,7 +11,9 @@ during the current turn below the session list in the left sidebar, and click an
 - Click the magnifying glass to open **Search files or paths**.
   Press `Esc` or close the search box to return to the previous view.
 
-In **Plugins**, open **Workspace files** and choose a **Default view** for this browser.
+In **Plugins**, open **Workspace files** and choose a **Default view**.
+Clients using the same DSH profile share this setting.
+If the profile has no preference, the plugin imports your previous choice from this browser.
 The initial setting is **This turn**. Changes take effect the next time you open or reload the page.
 Switching views in the sidebar leaves the default unchanged.
 

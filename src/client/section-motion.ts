@@ -1,13 +1,13 @@
 /** Height motion for transitioning the workspace files section across collapsed, recent, and all views. */
 import { prefersReducedMotion } from '@miorin/dsh-client-micro-ui/media'
 import { useCallback, useLayoutEffect, useRef } from 'react'
+import type { SectionView } from '../lib/default-view.js'
 
 /** Matches the session list toggle of dsh-session-list-toggle and the native header search motion. */
 export const SECTION_MOTION_MS = 180
 /** Keeps the outgoing files painted and inert while the section shrinks. */
 export const SECTION_CLOSING = 'data-closing'
 
-export type SectionView = 'recent' | 'all' | 'collapsed'
 export const NEXT_VIEW = { all: 'collapsed', collapsed: 'recent', recent: 'all' } as const satisfies Record<SectionView, SectionView>
 
 interface Sizes { readonly list: number; readonly section: number }

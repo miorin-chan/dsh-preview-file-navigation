@@ -6,6 +6,7 @@ import {
   assertEightLocaleParity,
   createMemoryStorage,
   createObservableSource,
+  createTestConfigForm,
   createTestContext,
   installDomEnvironment,
   loadClientBundle,
@@ -14,6 +15,7 @@ import { leftFilesCss } from '../src/client/LeftFiles.css.ts'
 import { dictionaries } from '../src/client/locale.ts'
 import { scriptRuns } from '@miorin/dsh-client-micro-ui/script-runs'
 import { NEXT_VIEW } from '../src/client/section-motion.ts'
+import type { FileViews } from '../src/client/default-view.tsx'
 import { ancestorActivities, buildRecentTreeRows } from '../lib/turn-files.js'
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
@@ -35,15 +37,21 @@ function withWindow(browser: unknown, fn: () => void) {
   }
 }
 
-function apply(plugin: { apply(ctx: unknown): void }, mounted = createObservableSource('one')) {
+function apply(
+  plugin: { apply(ctx: unknown): void },
+  mounted = createObservableSource('one'),
+  form = createTestConfigForm({ defaultView: 'recent' }),
+) {
   const ctx = createTestContext({
     activeLocale: 'zh',
     services: { sidebarRight: { mounted } },
   })
+  ctx.configForms.register('dsh-preview-file-navigation', form)
   plugin.apply(ctx)
+  const sidebar = ctx.slots.require('sidebar.footer.action')
   return {
-    ctx,
-    sidebar: ctx.slots.require('sidebar.footer.action'),
+    ctx, form, sidebar,
+    views: sidebar.options.inject!().views as FileViews,
     settings: ctx.slots.require('plugins.bundle.config'),
     dispose() { ctx.disposeSync() },
   }
@@ -62,55 +70,58 @@ test('registers only the sidebar and the package settings and disposes both', ()
   ctx.assertClean()
 })
 
-test('the page takes its view at apply, before sidebar mount, and keeps manual choices across remounts', () => {
-  const otherKey = 'dsh.session-list-toggle.default-view.v1'
-  const env = installDomEnvironment({
-    fromUrl: import.meta.url,
-    initialStorage: { [otherKey]: 'all' },
-  })
+test('the first Host view updates a mounted sidebar only once', t => {
+  const form = createTestConfigForm({ defaultView: 'recent' }, { status: 'loading' })
+  const { roots, slot } = setupSidebar(t, form)
+  const mounted = roots.mount(slot)
+  const trigger = mounted.container.querySelector<HTMLButtonElement>('.left-workspace-files__trigger')
+  assert.ok(trigger)
+  assert.equal(trigger.dataset.view, 'recent')
+  const value = { defaultView: 'collapsed' }
+  roots.act(() => form.publish({ status: 'ready', value, user: value, revision: 5 }))
+  assert.equal(trigger.dataset.view, 'collapsed')
+  roots.act(() => form.replaceValue({ defaultView: 'recent' }))
+  assert.equal(trigger.dataset.view, 'collapsed')
+  assert.equal(form.writes.length, 0)
+})
+
+test('a temporary choice while loading takes priority over the first Host value', () => {
+  const form = createTestConfigForm({ defaultView: 'recent' }, { status: 'loading' })
+  const { views, dispose, ctx } = apply(loadPlugin().plugin, undefined, form)
+  try {
+    views.setView('all')
+    const value = { defaultView: 'collapsed' }
+    form.publish({ status: 'ready', value, user: value, revision: 5 })
+    assert.equal(views.currentView(), 'all')
+    assert.equal(views.saved.getSnapshot().defaultView, 'collapsed')
+    assert.equal(form.writes.length, 0)
+  } finally {
+    dispose()
+    ctx.assertClean()
+  }
+})
+
+test('defaults survive reloads and sidebar remounts keep the temporary view', async () => {
   const loaded = loadPlugin()
   const first = apply(loaded.plugin)
-  const extraDisposers: Array<() => void> = []
   try {
-    const preferences = first.settings.options.inject!().views as {
-      currentView: () => string
-      defaultView: () => string
-      subscribe: (listener: () => void) => () => void
-      setView: (next: string) => void
-      saveDefaultView: (next: string) => boolean
-    }
-    const changes: string[][] = []
-    const unsubscribe = preferences.subscribe(() => changes.push([preferences.currentView(), preferences.defaultView()]))
-    assert.equal(preferences.defaultView(), 'recent')
-    assert.equal(preferences.saveDefaultView('collapsed'), true)
-    const { views } = first.sidebar.options.inject!() as { views: typeof preferences }
-    assert.equal(views.currentView(), 'recent')
-    views.setView(NEXT_VIEW[views.currentView() as keyof typeof NEXT_VIEW])
-    assert.equal((first.sidebar.options.inject!().views as typeof preferences).currentView(), 'all')
-    assert.equal((first.settings.options.inject!().views as typeof preferences).defaultView(), 'collapsed')
-    assert.deepEqual(env.localStorage.snapshot(), { [otherKey]: 'all', [viewKey]: 'collapsed' })
-    unsubscribe()
-
-    for (const value of ['collapsed', 'all', 'recent']) {
-      assert.equal(preferences.saveDefaultView(value), true)
-      const next = apply(loaded.plugin)
-      extraDisposers.push(() => {
+    first.views.setView('all')
+    for (const value of ['collapsed', 'all', 'recent'] as const) {
+      assert.equal(await first.views.saved.set('defaultView', value), true)
+      assert.equal(first.sidebar.options.inject!().views.currentView(), 'all')
+      const next = apply(loaded.plugin, undefined, first.form)
+      try {
+        assert.equal(next.views.currentView(), value)
+        next.views.setView(NEXT_VIEW[value])
+        assert.equal(next.views.saved.getSnapshot().defaultView, value)
+        assert.deepEqual(first.form.getSnapshot().user, { defaultView: value })
+      } finally {
         next.dispose()
-        next.ctx.assertClean()
-      })
-      const nextPage = next.sidebar.options.inject!().views as typeof preferences
-      assert.equal(nextPage.currentView(), value)
-      nextPage.setView(NEXT_VIEW[value as keyof typeof NEXT_VIEW])
-      assert.equal(nextPage.defaultView(), value)
-      assert.equal(env.localStorage.getItem(viewKey), value)
-      assert.equal(views.currentView(), 'all')
+      }
     }
-    assert.deepEqual(changes, [['recent', 'collapsed'], ['all', 'collapsed']])
   } finally {
-    for (const clean of extraDisposers.reverse()) clean()
     first.dispose()
     first.ctx.assertClean()
-    env.restore()
   }
 })
 
@@ -132,17 +143,10 @@ test('invalid or blocked storage falls back to this turn and never prevents manu
   const loaded = loadPlugin()
   for (const browser of browsers) {
     withWindow(browser, () => {
-      const { ctx, sidebar, dispose } = apply(loaded.plugin)
+      const { ctx, views, form, dispose } = apply(loaded.plugin)
       try {
-        const views = sidebar.options.inject!().views as {
-          currentView: () => string
-          defaultView: () => string
-          setView: (next: string) => void
-          saveDefaultView: (next: string) => boolean
-        }
         assert.equal(views.currentView(), 'recent')
-        assert.equal(views.saveDefaultView('all'), false)
-        assert.equal(views.defaultView(), 'recent')
+        assert.equal(form.writes.length, 0)
         views.setView('collapsed')
         assert.equal(views.currentView(), 'collapsed')
       } finally {
@@ -153,19 +157,17 @@ test('invalid or blocked storage falls back to this turn and never prevents manu
   }
 })
 
-test('the detail page keeps the saved option on failure, announces the error and supports retry', () => {
+test('the detail page keeps the saved option on failure, announces the error and supports retry', async () => {
+  const otherKey = 'dsh.session-list-toggle.default-view.v1'
   const env = installDomEnvironment({
     fromUrl: import.meta.url,
-    initialStorage: { [viewKey]: 'all' },
+    initialStorage: { [viewKey]: 'all', [otherKey]: 'all' },
   })
   const loaded = loadPlugin()
   const roots = loaded.createRootManager()
-  const { ctx, settings, dispose } = apply(loaded.plugin)
+  const form = createTestConfigForm({ defaultView: 'recent' }, { status: 'loading' })
+  const { ctx, settings, views, dispose } = apply(loaded.plugin, undefined, form)
   try {
-    const views = settings.options.inject!().views as {
-      currentView: () => string
-      saveDefaultView: (next: string) => boolean
-    }
     const summaryRoot = roots.mountSlot(settings, {
       locale: ctx.locale,
       ownerProps: { view: 'summary' },
@@ -195,30 +197,31 @@ test('the detail page keeps the saved option on failure, announces the error and
     const controlWrap = row.querySelector('.knobs-control')
     assert.ok(controlWrap)
 
-    env.localStorage.setBlocked({ write: true })
-    roots.act(() => { tabs()[2].click() })
+    assert.ok(tabs().every(tab => tab.disabled))
+    assert.ok(!pageRoot.container.querySelector('.knobs-note'))
+    await roots.act(async () => { form.setStatus('ready') })
+    assert.ok(tabs().every(tab => !tab.disabled))
+    assert.deepEqual(form.writes, [{ kind: 'mutate', expectedRevision: 1,
+      ops: [{ op: 'set', path: ['defaultView'], value: 'all' }],
+    }])
+    assert.deepEqual(env.localStorage.snapshot(), { [otherKey]: 'all' })
+    roots.act(() => form.setWritable(false))
+    assert.ok(tabs().every(tab => tab.disabled))
+    roots.act(() => form.setWritable(true))
+    form.setRejectWrites(true)
+    await roots.act(async () => { tabs()[2].click() })
     const alert = feedback()
     assert.ok(alert)
     assert.equal(alert.textContent, dictionaries.zh.saveFailed)
     assert.equal(controlWrap.getAttribute('aria-describedby'), alert.id)
     assert.deepEqual(selected(), ['false', 'true', 'false'])
 
-    // A silent no-op must not select the requested value either.
-    const originalSetItem = env.localStorage.setItem
-    env.localStorage.setBlocked(false)
-    env.localStorage.setItem = () => {}
-    roots.act(() => { tabs()[0].click() })
-    assert.deepEqual(selected(), ['false', 'true', 'false'])
-    assert.ok(feedback())
-
-    env.localStorage.setItem = originalSetItem
-    assert.equal(views.saveDefaultView('constructor'), false)
-    assert.equal(env.localStorage.getItem(viewKey), 'all')
-
-    roots.act(() => { tabs()[0].click() })
+    form.setRejectWrites(false)
+    await roots.act(async () => { tabs()[0].click() })
     assert.ok(!feedback())
     assert.deepEqual(selected(), ['true', 'false', 'false'])
-    assert.equal(env.localStorage.getItem(viewKey), 'recent')
+    assert.deepEqual(form.getSnapshot().user, { defaultView: 'recent' })
+    assert.equal(env.localStorage.getItem(viewKey), null)
     assert.equal(views.currentView(), 'all')
   } finally {
     roots.unmountAll()
@@ -340,14 +343,14 @@ test('builds pruned recent tree and bubbles ancestor directory activities', () =
   )
 })
 
-function setupSidebar(t: TestContext) {
+function setupSidebar(t: TestContext, form = createTestConfigForm({ defaultView: 'recent' })) {
   const env = installDomEnvironment({ fromUrl: import.meta.url })
   const loaded = loadClientBundle(clientUrl, {
     expectedId: manifest.name,
     primitiveOverrides: { classifyFileType: () => 'file', FileTypeIcon: () => null },
   })
   const mounted = createObservableSource('one')
-  const { ctx, sidebar, dispose } = apply(loaded.plugin, mounted)
+  const { ctx, sidebar, dispose } = apply(loaded.plugin, mounted, form)
   const roots = loaded.createRootManager()
   t.after(() => {
     roots.unmountAll()

@@ -24,7 +24,9 @@ import { leftFilesCss } from './LeftFiles.css.js'
 import { createFileViews, DefaultViewSettings, type FileViews, PACKAGE_NAME } from './default-view.js'
 import { dictionaries, type Key } from './locale.js'
 import { scriptRuns } from '@miorin/dsh-client-micro-ui/script-runs'
-import { NEXT_VIEW, SECTION_CLOSING, type SectionView, useSectionMotion } from './section-motion.js'
+import { NEXT_VIEW, SECTION_CLOSING, useSectionMotion } from './section-motion.js'
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { FileSettings, SectionView } from '../lib/default-view.js'
 
 const ID = 'dsh-preview-file-navigation'
 const SLOT = 'sidebar.footer.action'
@@ -48,7 +50,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 }
 
 export const inject = [
-  'slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote:workspaceFiles',
+  'slots', 'locale', 'configForms', 'layout', 'sidebarRight', 'sidebarRightTabs', 'sessions', 'remote', 'remote:workspaceFiles',
 ] satisfies (keyof Context | 'remote:workspaceFiles')[]
 
 type PluginContext = Pick<Context, Extract<(typeof inject)[number], keyof Context> | 'effect'>
@@ -404,7 +406,7 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
     onClick: () => {
       if (!wide) {
         expand()
-        if (view === 'collapsed') setView('recent')
+        setView(view === 'collapsed' ? 'recent' : view)
         setActivated(true)
         return
       }
@@ -456,10 +458,8 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
         turnFiles={turnFiles}
         paneId={paneId}
         showFiles={() => {
-          if (view === 'collapsed') {
-            if (wide) prepareMotion('all')
-            setView('all')
-          }
+          if (view === 'collapsed' && wide) prepareMotion('all')
+          setView(view === 'collapsed' ? 'all' : view)
           setActivated(true)
           if (!wide) expand()
         }}
@@ -472,7 +472,7 @@ function WorkspaceFiles({ wide, views, useMountedSession, useSessions, useWorksp
 
 export function apply(ctx: PluginContext): void {
   ctx.effect(() => ctx.locale.register(ID, dictionaries), `${ID}: dictionaries`)
-  const views = createFileViews()
+  const views = createFileViews(ctx.configForms.get<FileSettings>(ID))
   ctx.effect(() => () => views.dispose(), `${ID}: default view storage`)
   ctx.effect(() => ctx.slots.inject(CONFIG_SLOT, () => ctx.slots.register({
     name: CONFIG_SLOT, key: PACKAGE_NAME, locale: ID, inject: () => ({ views }),

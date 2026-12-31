@@ -1,31 +1,46 @@
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { IconPanelLeftOutlineMedium, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
-import { createPreferenceField, enumPreferenceCodec, resolveLocalStorage } from '@miorin/dsh-client-preferences'
-import { KnobRow, KnobsPanel } from '@miorin/dsh-plugin-knobs-ui'
-import { useId, useState, useSyncExternalStore } from 'react'
+import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
+import { createProfilePreferences } from '@miorin/dsh-client-preferences/profile'
+import { KnobRow, KnobsPanel, useKnobConfigForm, useKnobField } from '@miorin/dsh-plugin-knobs-ui'
+import { useId, useSyncExternalStore } from 'react'
+import { DEFAULT_VIEW, isSectionView, type FileSettings, type SectionView } from '../lib/default-view.js'
 import type { Key } from './locale.js'
-import type { SectionView } from './section-motion.js'
 
 export const PACKAGE_NAME = '@miorin/dsh-preview-file-navigation'
 const STORAGE_KEY = 'dsh.preview-file-navigation.default-view.v1'
-const viewCodec = enumPreferenceCodec(['recent', 'all', 'collapsed'] as const, 'recent')
 
-/** Both slots can remount. Only a new page starts its current view from the saved preference. */
-export function createFileViews() {
-  const savedField = createPreferenceField({
-    key: STORAGE_KEY,
-    codec: viewCodec,
-    onWriteFailure: 'keep',
+function readLegacyView(): SectionView | undefined {
+  const value = globalThis.window?.localStorage?.getItem(STORAGE_KEY)
+  return isSectionView(value) ? value : undefined
+}
+
+/** Both slots can remount. Capture the first confirmed default unless the user already picked a view. */
+export function createFileViews(form: ConfigForm<FileSettings>) {
+  const saved = createProfilePreferences<FileSettings>(form, {
+    defaultView: {
+      defaultValue: DEFAULT_VIEW,
+      validate: isSectionView,
+      readLegacy: readLegacyView,
+      clearLegacy(value) {
+        if (readLegacyView() === value) window.localStorage.removeItem(STORAGE_KEY)
+      },
+    },
   })
-  let current = savedField.getSnapshot()
+  const defaultView = () => saved.getSnapshot().defaultView
+  let current = saved.isReady() ? defaultView() : undefined
   const listeners = new Set<() => void>()
-  function notify() {
+  const notify = () => {
     for (const listener of listeners) listener()
   }
-  const unwatch = savedField.subscribe(notify)
+  const unwatch = saved.subscribe(() => {
+    if (current !== undefined || !saved.isReady()) return
+    current = defaultView()
+    notify()
+  })
   return {
-    currentView: () => current,
-    defaultView: () => savedField.getSnapshot(),
+    form, saved,
+    currentView: () => current ?? defaultView(),
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
@@ -34,22 +49,9 @@ export function createFileViews() {
       current = next
       notify()
     },
-    saveDefaultView(next: SectionView): boolean {
-      if (!viewCodec.validate?.(next)) return false
-      const storage = resolveLocalStorage()
-      if (!storage) return false
-      try {
-        storage.setItem(STORAGE_KEY, next)
-        if (storage.getItem(STORAGE_KEY) !== next) return false
-      } catch {
-        return false
-      }
-      savedField.sync()
-      return savedField.getSnapshot() === next
-    },
     dispose() {
       unwatch()
-      savedField.dispose()
+      saved.dispose()
       listeners.clear()
     },
   }
@@ -79,30 +81,38 @@ interface SettingsProps extends PluginConfigViewProps {
 
 export function DefaultViewSettings({ view, views, t }: SettingsProps) {
   const id = useId()
-  const saved = useSyncExternalStore(views.subscribe, views.defaultView)
-  const [failed, setFailed] = useState(false)
+  const { form, saved } = views
+  const { defaultView } = useSyncExternalStore(saved.subscribe, saved.getSnapshot)
+  const { status } = useKnobConfigForm(form)
+  const field = useKnobField({
+    value: defaultView,
+    status: status === 'ready' && !saved.isReady() ? 'loading' : status,
+    writable: saved.isWritable(),
+    save: next => saved.set('defaultView', next),
+  })
   if (view !== 'page') return null
   return (
-    <KnobsPanel scope={PACKAGE_NAME} heading={t('title')} note={t('localOnly')} styles={viewStyles}>
+    <KnobsPanel scope={PACKAGE_NAME} heading={t('title')} styles={viewStyles}>
       <KnobRow
         data-dsh-default-view=""
         wrap="wide"
         icon={<IconPanelLeftOutlineMedium size={16} />}
         title={t('defaultView')}
         description={t('defaultViewHint')}
-        feedback={failed ? { id: `${id}-error`, tone: 'alert', text: t('saveFailed') } : undefined}
+        feedback={field.rowFeedback(t, `${id}-status`)}
         control={
           <SegmentedControl<SectionView>
             id={id}
             className="dsh-file-views"
             label={`${t('title')} · ${t('defaultView')}`}
-            value={saved}
+            value={defaultView}
+            disabled={field.disabled}
             options={[
               { value: 'recent', label: t('recent'), title: t('showRecent') },
               { value: 'all', label: t('all'), title: t('showAll') },
               { value: 'collapsed', label: t('collapsed'), title: t('collapse') },
             ]}
-            onChange={next => setFailed(!views.saveDefaultView(next))}
+            onChange={field.commit}
           />
         }
       />

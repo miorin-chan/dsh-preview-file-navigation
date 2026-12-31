@@ -8,7 +8,7 @@ import {
 import {
   ancestorActivities, buildRecentTreeRows, type FileActivity, type TurnFilesMap,
 } from '../lib/turn-files.js'
-import type { SectionView } from './section-motion.js'
+import type { SectionView } from '../lib/default-view.js'
 import { matchesMedia } from '@miorin/dsh-client-micro-ui/media'
 import { useTitleMarquee } from '@miorin/dsh-client-micro-ui/title-marquee'
 

@@ -20,11 +20,13 @@
 
 [默认视图设置](../src/client/default-view.tsx)以本插件包名注册到 `plugins.bundle.config`，仅在 `page` 视图渲染。
 单插件详情和聚合包成员共用这一个入口。
-客户端 `apply` 从 `localStorage` 的 `dsh.preview-file-navigation.default-view.v1` 读取 `recent`、
-`all` 或 `collapsed`，缺失、非法或读取异常时回退到 `recent`。
-`createFileViews` 在本次加载期间分别保留默认值和当前视图，侧栏与设置行各自订阅对应的值。
-设置行写入并读回确认后才更新默认值，失败时保留原选项并显示行内提示。
-标题点击、搜索和窄栏展开只影响当前视图，侧栏重新挂载时沿用该视图。
+Host 声明可热更新的 `defaultView`，接受 `recent`（默认）、`all` 或 `collapsed`，关闭自动生成的设置表单。
+客户端通过 `configForms` 和 [@miorin/dsh-client-preferences](../../../packages/dsh-client-preferences/README.zh.md)
+的 `/profile` 入口订阅配置，从旧键 `dsh.preview-file-navigation.default-view.v1` 迁移有效选择。
+`createFileViews` 在配置首次就绪时确定当前视图。
+若用户已操作标题、窄栏入口或搜索，保留当前页的临时选择。
+设置行订阅默认值，保存失败时保留原选项并显示行内提示。
+侧栏重新挂载时沿用本页视图，下次打开或刷新页面时才使用新的默认值。
 
 升级时核对侧栏和插件设置插槽、会话投影协议、工作区文件服务和预览路由，再在一次性配置中验证。
 
