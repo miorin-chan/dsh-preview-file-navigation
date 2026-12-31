@@ -277,11 +277,33 @@ test('parseToolCall skips JSON.parse for unrelated tools and preserves supported
   assert.equal(parseMock.mock.callCount(), 25)
 })
 
+test('Host validates the volatile defaultView preference and leaves presentation to the detail page', async () => {
+  const host = await import('../index.js')
+  assert.equal(host.Config({}).defaultView.get(), 'recent')
+  assert.equal(host.Config({ defaultView: 'all' }).defaultView.get(), 'all')
+  assert.throws(() => host.Config({ defaultView: 'other' }), /defaultView expected/)
+
+  const fiber = {}
+  const settings = []
+  host.apply({
+    fiber,
+    inject(services, callback) {
+      if (services[0] !== 'settings') return
+      callback({
+        effect: run => run(),
+        settings: { configure(options, owner) { assert.equal(owner, fiber); settings.push(options) } },
+      })
+    },
+  })
+  assert.deepEqual(settings, [{ auto: false }])
+})
+
 test('built host plugin registers summary-excluded projection with valid schemas', async () => {
   const host = await import('../index.js')
   const registered = []
   const ctx = {
     inject(services, callback) {
+      if (services[0] === 'settings') return
       assert.deepEqual(services, ['sessionProjections'])
       return callback({
         sessionProjections: {
@@ -384,7 +406,8 @@ test('built host plugin registers summary-excluded projection with valid schemas
     assert.ok(result.error instanceof TypeError)
   }
 
-  assert.ok(statSync(new URL('../index.js', import.meta.url)).size < 15_000)
+  // Includes the Cordis config schema and its runtime. Keep Zod out of the projection bundle.
+  assert.ok(statSync(new URL('../index.js', import.meta.url)).size < 50_000)
 })
 
 test('built host plugin disposes registered projection on unload and when unloaded before resolve', async () => {
@@ -394,6 +417,7 @@ test('built host plugin disposes registered projection on unload and when unload
   const cleanupsAfter = []
   host.apply({
     inject(services, callback) {
+      if (services[0] === 'settings') return
       assert.deepEqual(services, ['sessionProjections'])
       callback({
         effect(fn) { cleanupsAfter.push(fn()) },
@@ -412,7 +436,8 @@ test('built host plugin disposes registered projection on unload and when unload
   const deferred = Promise.withResolvers()
   const cleanupsEarly = []
   host.apply({
-    inject(_services, callback) {
+    inject(services, callback) {
+      if (services[0] === 'settings') return
       callback({
         effect(fn) { cleanupsEarly.push(fn()) },
         sessionProjections: {

@@ -62,6 +62,7 @@
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-sidebar-right",
         "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-slots"
       ]
     }
@@ -85,6 +86,7 @@
     "@deepseek-ai/dsh-client-ui-layout": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-client-ui-plugin-manager": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-client-ui-primitives": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-client-ui-settings": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-client-ui-renderer": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-client-ui-session": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-client-ui-sidebar": "0.4.1-alpha.1",
@@ -95,8 +97,10 @@
     "@deepseek-ai/dsh-session-projection": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-tool-registry-ptc": "0.4.1-alpha.1",
     "@deepseek-ai/dsh-working-directory": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-settings": "0.4.1-alpha.1",
+    "@deepseek-ai/schemastery": "3.21.1-alpha.1",
     "@miorin/dsh-client-micro-ui": "0.1.2",
-    "@miorin/dsh-client-preferences": "0.1.0",
+    "@miorin/dsh-client-preferences": "link:../../packages/dsh-client-preferences",
     "@miorin/dsh-plugin-knobs-ui": "0.1.5",
     "@miorin/dsh-plugin-test-kit": "0.1.1",
     "@types/node": "^22.20.5",

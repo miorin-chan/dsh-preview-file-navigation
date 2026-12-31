@@ -1,9 +1,17 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-session-projection'
-import { defineZodLikeSchema } from '@miorin/dsh-plugin-knobs-ui/host'
+import type {} from '@deepseek-ai/dsh-settings'
+// Bundled from @deepseek-ai/schemastery 3.21.1-alpha.1, src/index.ts.
+import z from '@deepseek-ai/schemastery'
+import { defineZodLikeSchema, disableAutoSettingsForm } from '@miorin/dsh-plugin-knobs-ui/host'
 import type { ZodType } from 'zod'
 import { TURN_FILES_PROJECTION_KEY, type FileActivity, type TurnFilesMap } from '../lib/turn-files.js'
 import { applyTurnFilesEvent, initTurnFiles, type PendingToolCall, type TurnFilesState } from '../lib/host-turn-files.js'
+import { DEFAULT_VIEW, SECTION_VIEWS } from '../lib/default-view.js'
+
+export const Config = z.object({
+  defaultView: z.union(SECTION_VIEWS.map(view => z.const(view))).default(DEFAULT_VIEW).volatile(),
+})
 
 const FILE_ACTIVITIES: ReadonlySet<string> = new Set<FileActivity>(['read', 'write', 'both'])
 const PENDING_ACTIONS: ReadonlySet<string> = new Set<PendingToolCall['action']>(['read', 'write'])
@@ -89,8 +97,8 @@ export const turnFilesMapSchema: ZodType<TurnFilesMap> = defineZodLikeSchema<Tur
 export const turnFilesStateSchema: ZodType<TurnFilesState> = defineZodLikeSchema<TurnFilesState, ZodType<TurnFilesState>>(parseTurnFilesState)
 
 /** Register the host session projection when `sessionProjections` is mounted. */
-export function apply(ctx: Pick<Context, 'inject'>): void {
-  if (typeof ctx.inject !== 'function') return
+export function apply(ctx: Pick<Context, 'fiber' | 'inject'>): void {
+  disableAutoSettingsForm(ctx)
   const services = ['sessionProjections'] satisfies (keyof Context)[]
   ctx.inject(services, (scoped: Pick<Context, (typeof services)[number] | 'effect' | 'logger'>) => {
     const start = () => {
