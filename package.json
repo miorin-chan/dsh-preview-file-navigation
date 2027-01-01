@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-preview-file-navigation",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "license": "MIT",
   "description": "Workspace file tree and path search in the left sidebar.",
   "type": "module",
@@ -100,7 +100,7 @@
     "@deepseek-ai/dsh-working-directory": "0.4.1-alpha.2",
     "@deepseek-ai/schemastery": "3.21.1-alpha.3",
     "@miorin/dsh-client-micro-ui": "0.1.2",
-    "@miorin/dsh-client-preferences": "link:../../packages/dsh-client-preferences",
+    "@miorin/dsh-client-preferences": "0.1.1",
     "@miorin/dsh-plugin-knobs-ui": "0.1.5",
     "@miorin/dsh-plugin-shots": "0.1.6",
     "@miorin/dsh-plugin-test-kit": "0.1.1",
