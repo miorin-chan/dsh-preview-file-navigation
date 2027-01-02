@@ -35,9 +35,9 @@ supplementing the enclosing workspace `AGENTS.md`, `AGENTS.local.md`, `plugins/A
   Regenerate the distributed JavaScript with [the build script](scripts/build.mts).
 - Follow the [build and verification instructions](docs/README.md) when changing the source or upgrading DSH.
 
-`npm run build:tools` 从 `scripts/` 下的 `.mts` 生成同路径 `.mjs`，Git 跟踪 TypeScript 源码。
+`pnpm run build:tools` 从 `scripts/` 下的 `.mts` 生成同路径 `.mjs`，Git 跟踪 TypeScript 源码。
 Node.js 22.18 或更新版本直接运行 `.test.mts`。
 
 - Feature screenshots are defined in `scripts/shots.mts` and captured
-  with [`@miorin/dsh-plugin-shots`](https://github.com/miorin-chan/dsh-plugin-shots) (`npx @miorin/dsh-plugin-shots`,
+  with [`@miorin/dsh-plugin-shots`](https://github.com/miorin-chan/dsh-plugin-shots) (`pnpm exec dsh-plugin-shots`,
   or `--write` to update `docs/assets/screenshots/` in place).
