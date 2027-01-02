@@ -12,16 +12,25 @@ The published artifacts bundle third-party code from these packages:
 
 ### Included via Workspace Packages
 
-#### `@miorin/dsh-client-micro-ui` (`0.1.2`) in `client.js`
-
-- `src/title-marquee.ts` adapts `useTitleMarquee`, `placeTitle`, and `restTitle`
-  from `@deepseek-ai/dsh-client-ui-workspace@0.2.2-rc.5` (`src/client/rows/Rows.tsx`), licensed under the MIT License.
-
 #### `@miorin/dsh-plugin-knobs-ui` (`0.1.5`) in `client.js`, `index.js`
 
 - `src/tri-switch.tsx` adapts the track, thumb, colors, focus ring and disabled dimming
   of `Switch` (`src/client/Switch.tsx`, `Switch.module.css`) and the indeterminate dash of `Checkbox`
   from `@deepseek-ai/dsh-client-ui-primitives@0.3.0-rc.3`, licensed under the MIT License.
+
+#### `@miorin/workbench-ui` (`0.1.1`) in `client.js`
+
+1. **FileDiff component and stylesheet**
+   - Files: `src/diff/FileDiff.ts`, `src/diff/DiffText.ts`, `src/diff/DiffGaps.ts`, `src/diff/SplitDiffView.ts`,
+     `src/diff/UnifiedDiffView.ts`, `src/diff/rows.ts`, `src/diff/FileDiff.css`
+   - Source: DeepSeek Harness, `@deepseek-ai/dsh-client-ui-deliverables` (`src/client/FileDiff.tsx`
+     and `FileDiff.module.css`), adapted into a host-neutral diff viewer decoupled from Git staging
+   - Copyright (c) 2026 DeepSeek — MIT License (see `@miorin/workbench-ui (licenses/MIT-DeepSeek.txt)` below)
+
+2. **Title marquee hook**
+   - Files: `src/title-marquee.ts`
+   - Source: DeepSeek Harness, `@deepseek-ai/dsh-client-ui-workspace@0.2.2-rc.5` (`src/client/rows/Rows.tsx`)
+   - Copyright (c) 2026 DeepSeek — MIT License (see `@miorin/workbench-ui (licenses/MIT-DeepSeek.txt)` below)
 
 ### License Texts
 
@@ -51,7 +60,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### `@miorin/dsh-client-micro-ui (DeepSeek Harness — MIT)`, `@miorin/dsh-plugin-knobs-ui (DeepSeek Harness — MIT)`
+#### `@miorin/dsh-plugin-knobs-ui (DeepSeek Harness — MIT)`, `@miorin/workbench-ui (licenses/MIT-DeepSeek.txt)`
 
 ```text
 MIT License
@@ -69,8 +78,8 @@ or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
 INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 <!-- END BUNDLED NOTICES -->

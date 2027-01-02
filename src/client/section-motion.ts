@@ -1,5 +1,5 @@
 /** Height motion for transitioning the workspace files section across collapsed, recent, and all views. */
-import { prefersReducedMotion } from '@miorin/dsh-client-micro-ui/media'
+import { prefersReducedMotion } from '@miorin/workbench-ui/media'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { SectionView } from '../lib/default-view.js'
 
